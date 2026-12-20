@@ -3,16 +3,14 @@
 package tools
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"fmt"
 	"image"
-	"image/png"
 )
 
 // FazbenchPipeline is a deterministic workload for profiling the screenshot pipeline (scale to
-// maxImageEdge, then PNG BestSpeed) on the capture sizes fazai sees: 1080p, 1440p and 4K. It
+// maxImageEdge, then encodePNG) on the capture sizes fazai sees: 1080p, 1440p and 4K. It
 // prints one digest of every encoded image so a faster pipeline can be checked byte for byte.
 // Build with -tags fazbench (go run -tags fazbench ./internal/tools/fazbench); it is not part of
 // the normal build.
@@ -25,11 +23,11 @@ func FazbenchPipeline() (string, error) {
 			if err != nil {
 				return "", err
 			}
-			var buf bytes.Buffer
-			if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&buf, img); err != nil {
+			data, err := encodePNG(img)
+			if err != nil {
 				return "", err
 			}
-			h.Write(buf.Bytes())
+			h.Write(data)
 		}
 	}
 	return fmt.Sprintf("pipeline %x", h.Sum(nil)), nil

@@ -97,7 +97,7 @@ func annotateDef() *toolDef {
 			var actual, title string
 			switch kind {
 			case core.AnnCircle, core.AnnRect, core.AnnHighlight:
-				rc, err := groundRect(s, out, argFloat(args, "x"), argFloat(args, "y"), argFloat(args, "width"), argFloat(args, "height"))
+				rc, err := groundRect("annotate", s, out, argFloat(args, "x"), argFloat(args, "y"), argFloat(args, "width"), argFloat(args, "height"))
 				if err != nil {
 					return Prepared{}, err
 				}
@@ -214,24 +214,24 @@ func checkAnnText(s string) (string, error) {
 
 // groundRect maps the image-pixel box (x, y, w, h) of a stored screenshot to a logical rectangle.
 // The box must be non-empty and lie entirely inside the image; it is never clamped.
-func groundRect(s shot, name string, x, y, w, h float64) (desktop.Rect, error) {
+func groundRect(tool string, s shot, name string, x, y, w, h float64) (desktop.Rect, error) {
 	tl, err := groundPixel(s, name, x, y)
 	if err != nil {
 		return desktop.Rect{}, err
 	}
 	if math.IsInf(w, 0) || math.IsInf(h, 0) || w <= 0 || h <= 0 {
-		return desktop.Rect{}, fmt.Errorf("tools: annotate: width and height must be positive and finite, got %gx%g", w, h)
+		return desktop.Rect{}, fmt.Errorf("tools: %s: width and height must be positive and finite, got %gx%g", tool, w, h)
 	}
 	if x+w > float64(s.w) || y+h > float64(s.h) {
-		return desktop.Rect{}, fmt.Errorf("tools: annotate: box (%g, %g) %gx%g reaches outside the %s screenshot (%dx%d)", x, y, w, h, name, s.w, s.h)
+		return desktop.Rect{}, fmt.Errorf("tools: %s: box (%g, %g) %gx%g reaches outside the %s screenshot (%dx%d)", tool, x, y, w, h, name, s.w, s.h)
 	}
 	br := s.toLogical(x+w, y+h)
 	if !br.Finite() {
-		return desktop.Rect{}, fmt.Errorf("tools: annotate: box overflows output %q", name)
+		return desktop.Rect{}, fmt.Errorf("tools: %s: box overflows output %q", tool, name)
 	}
 	rc := desktop.Rect{X: tl.X, Y: tl.Y, W: br.X - tl.X, H: br.Y - tl.Y}
 	if !(rc.W > 0) || !(rc.H > 0) || math.IsInf(rc.W, 0) || math.IsInf(rc.H, 0) {
-		return desktop.Rect{}, fmt.Errorf("tools: annotate: box %gx%g is too small to draw on %s", w, h, name)
+		return desktop.Rect{}, fmt.Errorf("tools: %s: box %gx%g is too small on %s", tool, w, h, name)
 	}
 	return rc, nil
 }

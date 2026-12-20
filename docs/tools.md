@@ -6,7 +6,7 @@ Claude reaches your desktop only through fazai's tools. Claude Code runs with it
 
 | tool | what it does |
 |---|---|
-| `screenshot` | Captures one screen and lists every screen there is. fazai hides its own capsule and markers first, so Claude sees your desktop as you left it. The image goes straight to Claude and is never saved. |
+| `screenshot` | Captures one screen and lists every screen there is. fazai hides its own capsule and markers first, so Claude sees your desktop as you left it. The image goes straight to Claude and is never saved. Given a box from the last screenshot, it zooms: that area comes back at up to full resolution, for small text and small targets. |
 | `windows` | Lists open windows: app, title, screen, workspace and which one has focus. |
 | `elements` | Reads the accessibility tree of a window: buttons, fields and links with their names and states. Needs `at-spi2-core` and an app that exposes it: GTK, Qt and Firefox usually do; Chromium and Electron apps often need accessibility switched on. |
 | `clipboard_get` | Reads the text on the clipboard, up to 64 KiB. |

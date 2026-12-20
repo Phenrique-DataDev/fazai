@@ -65,7 +65,8 @@ type Prepared struct {
 // shot is the retained metadata of one output's last screenshot: enough to map image pixels back
 // to logical coordinates and to detect geometry changes. The pixels themselves are never kept.
 type shot struct {
-	rect  desktop.Rect // output logical rectangle at capture time
+	rect  desktop.Rect // logical rectangle the image shows: the whole output, or a zoomed box
+	out   desktop.Rect // output logical rectangle at capture time
 	scale float64      // output scale at capture time
 	w, h  int          // scaled image pixels
 	rev   uint64       // bump on every recorded screenshot; supersedes earlier shots
@@ -283,7 +284,7 @@ func (r *Registry) verifyTarget(ctx context.Context, g ground) error {
 	}
 	for _, o := range outs {
 		if o.Name == g.out {
-			if o.Logical != g.s.rect || o.Scale != g.s.scale {
+			if o.Logical != g.s.out || o.Scale != g.s.scale {
 				return fmt.Errorf("tools: output %q moved or rescaled since the screenshot; take a new one", g.out)
 			}
 			return nil
