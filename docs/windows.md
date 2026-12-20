@@ -40,7 +40,7 @@ Cross-compiling with `GOOS=windows CGO_ENABLED=0` on `fa484c8` builds 13 of 34 p
 | Need | Windows API (native) | Notes |
 |---|---|---|
 | Outputs | `EnumDisplayMonitors`, `GetMonitorInfoW` | Per-monitor DPI v2 awareness. Windows has no single logical plane once monitors use different DPIs, so the desktop layout is the physical virtual desktop and `Scale` is 1: capture, hit-testing and `SendInput` all agree on it |
-| Capture | GDI `BitBlt` from the screen DC per monitor (first step); DXGI Desktop Duplication as the faster path | BitBlt needs no COM. DXGI is the improvement once the backend is in place |
+| Capture | DXGI Desktop Duplication per monitor, GDI `BitBlt` as the fallback | One duplication per monitor on that monitor's adapter, a staging texture reused between frames, an unchanged screen served from the last frame. A failure falls back to GDI; the retry delay starts at 30 s and doubles up to 10 min, so a session where duplication never works stops paying for it |
 | Pointer and keys | `SendInput` (`MOUSEEVENTF_ABSOLUTE\|MOUSEEVENTF_VIRTUALDESK`, `KEYEVENTF_UNICODE` for `Type`) | Unicode typing is layout-independent, like the Wayland keymap trick |
 | Window list/focus | `EnumWindows`, `GetWindowTextW`, `GetWindowThreadProcessId`, `DwmGetWindowAttribute(DWMWA_CLOAKED)`, `SetForegroundWindow` | Foreground lock: an empty relative `SendInput` move makes fazai the last input sender, which may set the foreground; `AttachThreadInput` is the fallback. No key is pressed (an `ALT` tap can open menus) |
 | Takeover | `SetWindowsHookExW(WH_MOUSE_LL / WH_KEYBOARD_LL)` on a dedicated locked OS thread with a message loop | Events with `LLMHF_INJECTED` / `LLKHF_INJECTED` are fazai's own (or another injector's) and are ignored, the same rule as `isVirtualDevice` |
@@ -50,8 +50,8 @@ Cross-compiling with `GOOS=windows CGO_ENABLED=0` on `fa484c8` builds 13 of 34 p
 | Open URL / launch app | `ShellExecuteW` (`open`) / `shell:AppsFolder\<AUMID>` through `explorer.exe` | `launch_app` takes a Start-menu app ID instead of a desktop-file ID |
 | Local socket | AF_UNIX (Windows 10 1803+) in `%LOCALAPPDATA%\fazai`; peer check with `SIO_AF_UNIX_GETPEERPID` + the peer's token user SID | Same wire, same clients |
 | Settings/history | `%APPDATA%\fazai` / `%LOCALAPPDATA%\fazai` (`os.UserConfigDir`, `os.UserCacheDir`) | Symlink refusal through `Lstat` + reparse-point check |
-| Accessibility | UI Automation (`IUIAutomation`) through COM vtables | Last step; until then `elements` reports it is unavailable, as on Linux without a bus |
-| HUD | A layered, topmost, no-activate, click-through window (`WS_EX_LAYERED\|WS_EX_TOPMOST\|WS_EX_NOACTIVATE\|WS_EX_TRANSPARENT`) drawn with GDI | The GTK UI stays Linux-only |
+| Accessibility | UI Automation (`IUIAutomation`, `CUIAutomation8`) through COM vtables, no cgo | One COM worker thread (MTA). The control-view tree is read with one cache request (19 properties), roles are mapped to the AT-SPI vocabulary the model already knows, and actions use the Invoke, Toggle, SelectionItem, ExpandCollapse and Value patterns after a live recheck of the element |
+| HUD | Layered, topmost, no-activate windows (`WS_EX_LAYERED\|WS_EX_TOPMOST\|WS_EX_NOACTIVATE`, plus `WS_EX_TRANSPARENT` for pulses and annotations) updated with `UpdateLayeredWindow` | The capsule is drawn in Go (premultiplied BGRA, antialiased shapes); GDI only rasterizes the text. `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` keeps every fazai surface out of screenshots; without it `HideForCapture` hides them and waits for `DwmFlush`. The GTK UI stays Linux-only |
 
 ## Order of work
 
@@ -59,11 +59,11 @@ Cross-compiling with `GOOS=windows CGO_ENABLED=0` on `fa484c8` builds 13 of 34 p
 |---|---|
 | 1. **Split**: Linux-only files carry `!windows`, mixed functions move verbatim to `_unix.go` | done |
 | 2. **Core on Windows**: Job Objects, `cmd.exe`, Win32 clipboard, `ShellExecute`, AF_UNIX peer check, config dirs, Hex discovery | done |
-| 3. **Desktop backend** `internal/desktop/win32`: outputs, BitBlt capture, `SendInput`, window list and focus | done (input not yet run live: Sandbox only) |
+| 3. **Desktop backend** `internal/desktop/win32`: outputs, BitBlt capture, `SendInput`, window list and focus | done; input checked live in Windows Sandbox |
 | 4. **Takeover** with low-level hooks (`internal/takeover/hook_windows.go`) | done |
-| 5. **HUD** as a native layered window | next; the daemon runs headless until then |
-| 6. **UI Automation** | later; `elements` reports it unavailable |
-| 7. **DXGI capture** | only if needed: BitBlt takes ~42 ms for 2560×1440 |
+| 5. **HUD** `internal/ui/winhud`: capsule, approval and stop buttons, pulses, annotations | done; the settings, history and text-entry windows of the GTK UI are not ported |
+| 6. **UI Automation** `internal/desktop/uia` | done |
+| 7. **DXGI capture** `internal/desktop/win32/dxgi.go` | done |
 
 `cmd/fazai` picks the backends in `platform_unix.go` / `platform_windows.go`. On Windows
 `fazai doctor` checks synthetic input and capture on the interactive desktop (`OpenInputDesktop`
@@ -79,9 +79,33 @@ plus a 1×1 capture, nothing sent), the takeover hooks, Claude Code and Hex.
   launches go to an injected `tools.Exec.Runner` as `fazai-win32:*` pseudo commands, and the
   test binaries point `%APPDATA%`/`%LOCALAPPDATA%` at a temp folder.
 - `FAZAI_LIVE_WIN32=1` runs read-only live tests: monitors, windows, one capture held in memory,
-  and the hooks installed and removed. Tests that inject input must run in Windows Sandbox,
-  never on the user's session.
+  DXGI against GDI, a UI Automation snapshot of the focused window, and the hooks installed and
+  removed.
+- Tests that inject input or act on windows (`TestSandbox*`) need `FAZAI_LIVE_WIN32_INPUT=1` and
+  skip unless the account is `WDAGUtilityAccount`, so they only ever run inside Windows Sandbox.
+  `pwsh scripts/windows-sandbox/run.ps1` builds the test binaries on the host, starts a sandbox
+  with networking and clipboard off through the `wsb` command line, runs them at logon and copies
+  the logs back. They open their own windows (`internal/winsys/wintest`) and check what arrived:
+  - **Input:** clicks, a double click, drag, wheel, Unicode typing (including a surrogate pair)
+    and a chord. The takeover hooks report none of it as physical input.
+  - **UI Automation:** a button is invoked, an edit is set, a check box is toggled and an
+    element is focused. A stale snapshot is refused.
+  - **HUD:** a scripted turn runs, Allow is clicked with real input, and the foreground does not
+    move. The capsule is excluded from capture, and pulses and annotations come and go.
+- Windows Sandbox may refuse Desktop Duplication (`DXGI_ERROR_INVALID_CALL` or `ACCESS_LOST`,
+  sometimes after a good first frame). There the DXGI test skips and capture uses GDI.
 - Linux is checked in the Arch container as before: `make check` and the sway/niri live suites.
+
+## Capture speed
+
+`FAZAI_LIVE_WIN32=1 go test ./internal/desktop/win32 -run LiveDXGI` captures each monitor ten
+times with each path (RTX 4080 SUPER, two 2560×1440 monitors):
+
+| Path | Per capture | Notes |
+|---|---|---|
+| DXGI, first frame | 30–220 ms | opens the duplication; once per monitor |
+| DXGI, after that | 5.6–6.3 ms | 99.6–100% of pixels match GDI (the screen keeps changing between the two captures) |
+| GDI `BitBlt` | 23–30 ms | |
 
 ## Screenshot pipeline speed
 

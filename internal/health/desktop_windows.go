@@ -47,7 +47,7 @@ func A11yProbe(dial func(ctx context.Context) error) Probe {
 	return Probe{Checks: []Check{A11y}, Run: func(ctx context.Context) []Result {
 		r := Result{Check: A11y}
 		if dial == nil {
-			r.Status, r.Summary = Skipped, "UI Automation isn't used by this build yet"
+			r.Status, r.Summary = Skipped, "UI Automation isn't configured"
 			return []Result{r}
 		}
 		if err := dial(ctx); err != nil {

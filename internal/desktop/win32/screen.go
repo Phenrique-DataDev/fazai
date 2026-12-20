@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"log/slog"
 	"sort"
 	"unsafe"
 
@@ -47,8 +48,21 @@ type monitor struct {
 	out    desktop.Output
 }
 
-// Screen lists monitors and captures them with GDI.
-type Screen struct{}
+// Screen lists monitors and captures them. Capture uses DXGI Desktop Duplication and falls back
+// to a GDI blit when duplication is unavailable (a remote session, no GPU access, a secure
+// desktop). The zero value is ready to use.
+type Screen struct {
+	// GDIOnly skips DXGI and always blits through the screen DC.
+	GDIOnly bool
+
+	dx dxgiCapturer
+}
+
+// Close releases the DXGI duplications. The Screen stays usable and reopens them on demand.
+func (s *Screen) Close() error {
+	s.dx.close()
+	return nil
+}
 
 var _ desktop.Screen = (*Screen)(nil)
 
@@ -124,8 +138,9 @@ func (s *Screen) FocusedOutput(ctx context.Context) (string, error) {
 	return "", nil
 }
 
-// Capture copies one monitor's pixels with BitBlt. CAPTUREBLT includes layered windows, which is
-// how fazai's own HUD would be drawn: the core hides it first through Overlay.HideForCapture.
+// Capture copies one monitor's pixels. fazai's own HUD windows are excluded from capture by the
+// window manager (WDA_EXCLUDEFROMCAPTURE) and are hidden through Overlay.HideForCapture where that
+// is unavailable.
 func (s *Screen) Capture(ctx context.Context, output string) (desktop.Capture, error) {
 	if err := ctx.Err(); err != nil {
 		return desktop.Capture{}, err
@@ -146,6 +161,13 @@ func (s *Screen) Capture(ctx context.Context, output string) (desktop.Capture, e
 			return desktop.Capture{}, fmt.Errorf("win32: no output named %q", output)
 		}
 		o = &outs[0]
+	}
+	if !s.GDIOnly {
+		if img, err := s.dx.capture(o.Name, int(o.Logical.W), int(o.Logical.H)); err == nil {
+			return desktop.Capture{Output: *o, Image: img}, nil
+		} else if s.dx.noteFallback() {
+			slog.Debug("win32: desktop duplication unavailable; capturing with GDI", "output", o.Name, "err", err)
+		}
 	}
 	img, err := captureRect(int32(o.Logical.X), int32(o.Logical.Y), int32(o.Logical.W), int32(o.Logical.H))
 	if err != nil {

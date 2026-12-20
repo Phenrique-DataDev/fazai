@@ -216,3 +216,7 @@ func parseID(id string) (uintptr, error) {
 	}
 	return uintptr(v), nil
 }
+
+// Handle returns the window handle behind a window ID from List, for other Win32 backends (UI
+// Automation) that start from a window.
+func Handle(id string) (uintptr, error) { return parseID(id) }
