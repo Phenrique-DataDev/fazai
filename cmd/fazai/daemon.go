@@ -88,6 +88,7 @@ func runDaemon(args []string) (retErr error) {
 			slog.Error("socket", "err", err)
 		}
 	}()
+	startTrace(ctx, c.Controller())
 	go func() {
 		if err := c.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			slog.Error("core", "err", err)
