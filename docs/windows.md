@@ -53,6 +53,8 @@ Cross-compiling with `GOOS=windows CGO_ENABLED=0` on `fa484c8` builds 13 of 34 p
 | Accessibility | UI Automation (`IUIAutomation`, `CUIAutomation8`) through COM vtables, no cgo | One COM worker thread (MTA). The control-view tree is read with one cache request (19 properties), roles are mapped to the AT-SPI vocabulary the model already knows, and actions use the Invoke, Toggle, SelectionItem, ExpandCollapse and Value patterns after a live recheck of the element |
 | HUD | Layered, topmost, no-activate windows (`WS_EX_LAYERED\|WS_EX_TOPMOST\|WS_EX_NOACTIVATE`, plus `WS_EX_TRANSPARENT` for pulses and annotations) updated with `UpdateLayeredWindow` | The capsule is drawn in Go (premultiplied BGRA, antialiased shapes); GDI only rasterizes the text. `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` keeps every fazai surface out of screenshots; without it `HideForCapture` hides them and waits for `DwmFlush`. The GTK UI stays Linux-only |
 
+Keeping the two platforms in step (upstream merges, cross-compile guards): [windows-sync.md](windows-sync.md).
+
 ## Order of work
 
 | Step | State |
@@ -121,6 +123,58 @@ terms in the same order, so the output is byte-for-byte the same
 | 1920×1080 | 136 ms | 32 ms | 6 ms |
 | 2560×1440 | 107 ms | 29 ms | 5.4 ms |
 | 3840×2160 | 207 ms | 52 ms | 10.7 ms |
+
+With scaling parallel, PNG encoding was about 80% of the pipeline's wall time: `image/png` filters
+and deflates on one goroutine. `encodePNG` (`internal/tools/pngenc.go`) runs the same row filter
+and deflate level over up to 8 bands of rows at once, ends each band with a sync flush so they join
+into one zlib stream, and combines the Adler-32 sums. The filtered bytes are the stdlib's, so the
+size is the same, and `TestEncodePNGRoundTrip` decodes every case back to the source pixels. The
+band count does not depend on the CPU count, so the fazbench digest is the same on any machine.
+
+| Measured on | `image/png` | `encodePNG` |
+|---|---|---|
+| Benchmark, 1280×720 synthetic | 30.6 ms | 7.0 ms |
+| Real 2560×1440 monitor, scale + encode | 32–42 ms | 10–12 ms |
+
+## Screenshot images for the model
+
+The API charges `⌈w/28⌉×⌈h/28⌉` visual tokens per image and, on the standard resolution tier,
+downscales any image over 1568 tokens again. The image fazai recorded and the one the model sees
+then differ, so every coordinate the model returns lands off target. A 1280 px long-edge cap alone
+does not prevent that: 4:3 (1280×960, 1610 tokens) and 5:4 (1280×1024, 1702 tokens) monitors
+went over. `fitImage` now caps both the edge (1280) and the cost (1568 tokens) with the API's own
+rounding. 16:9 and 16:10 images are unchanged.
+
+A 2560×1440 monitor reaches the model at half size, which loses small text. A test rendered known
+text in Segoe UI (9–14 px, ClearType) off screen and had Claude Haiku transcribe each version
+(one blind read per version, so treat it as a direction, not a benchmark):
+
+| Version | Result |
+|---|---|
+| 0.5× (a full screenshot of a 2560-wide monitor) | every line wrong from 12 px down; words invented |
+| 0.75× | one confusable pair swapped (`1l` for `l1`) |
+| 1× crop | every character right |
+| 2× and 3× upscales of the crop (nearest, bilinear) | one or two `I`/`l` confusions, at 4–9× the tokens |
+
+So the `screenshot` tool can zoom: given `x`, `y`, `width` and `height` in the output's last
+screenshot, it captures again and returns that box at up to full resolution (still within the
+caps). The zoom becomes the output's last screenshot, so pointer coordinates refer to it and clicks
+on small targets get finer too. Crops are not upscaled: upscaling added no detail in the test
+above. A box under 16 captured pixels on a side is refused.
+
+PNG stays the format. A screenshot is 300–770 KB and every later turn sends it again; JPEG at
+quality 80 would be 4–6× smaller, but the API's guidance warns that compression artifacts hurt
+small text, and the Go encoder subsamples color, which blurs ClearType edges. That is worth
+measuring on real sessions before changing.
+
+## Release build
+
+`pwsh scripts/windows/build.ps1` builds `bin\fazai.exe` with `CGO_ENABLED=0`, `-trimpath` and
+`-ldflags "-s -w"`. A plain `go build` writes the source and module-cache paths of the build
+machine (`C:\Users\<name>\…`) into the binary; `-Check` fails if any is left. On the same commit
+the plain build is 13.3 MB and the release build 8.6 MB. (REA's `audit-release-exposure` reported
+no Go build paths for the plain build: it reads the Go build info, not the file table where these
+paths live, so the script checks the bytes itself.)
 
 ## Optional system additions
 

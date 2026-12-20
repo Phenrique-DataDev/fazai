@@ -35,3 +35,26 @@ jobs:
           chown -R builder: "$GITHUB_WORKSPACE" /home/builder/go-cache
           su builder -c 'git config --global --add safe.directory "*" && cd "$GITHUB_WORKSPACE" && \
             GOPATH=/home/builder/go-cache/path GOCACHE=/home/builder/go-cache/build make check'
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt, vet and test (native Windows build)
+        shell: pwsh
+        run: |
+          $out = gofmt -l cmd internal
+          if ($out) { "gofmt needed:"; $out; exit 1 }
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: release build embeds no local paths
+        shell: pwsh
+        run: ./scripts/windows/build.ps1 -Check -Out "$env:RUNNER_TEMP\fazai.exe"
