@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Package atspi implements desktop.A11y over the AT-SPI D-Bus protocol.
 //
 // All bus traffic goes through the small Transport seam so the tree walk, pruning and geometry

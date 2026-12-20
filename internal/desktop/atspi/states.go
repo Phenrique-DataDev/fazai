@@ -1,3 +1,5 @@
+//go:build !windows
+
 package atspi
 
 // AtspiStateType numbers from atspi-constants.h; the bus sends them as bit positions in two

@@ -1,3 +1,5 @@
+//go:build !windows
+
 package ui
 
 // setReduced switches reduced motion for the rings. It touches the scene only: lifetimes,

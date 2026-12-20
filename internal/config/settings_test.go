@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -111,6 +110,7 @@ func TestLoadLanguageWithSpaces(t *testing.T) {
 }
 
 func TestSaveLoadRoundtripAndPermissions(t *testing.T) {
+	posixOnly(t)
 	st, cfgDir := newStore(t)
 	in := core.Settings{
 		Model:          "opus",
@@ -228,6 +228,7 @@ func TestLoadRejectsSymlink(t *testing.T) {
 }
 
 func TestSaveRejectsSymlinkedConfigDir(t *testing.T) {
+	posixOnly(t)
 	// A symlinked final config dir would write and chmod outside the configured location;
 	// the save must fail instead. Symlinked parent components stay allowed.
 	dir := t.TempDir()
@@ -326,9 +327,7 @@ func TestLoadRejectsNonRegularFile(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(st.SettingsPath()), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := syscall.Mkfifo(st.SettingsPath(), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	mkfifo(t, st.SettingsPath())
 	done := make(chan error, 1)
 	go func() {
 		_, err := st.LoadSettings()
@@ -357,6 +356,7 @@ func TestSaveFailureLeavesNoTempFile(t *testing.T) {
 }
 
 func TestSaveFailureReadOnlyParent(t *testing.T) {
+	posixOnly(t)
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores permission bits")
 	}
@@ -430,6 +430,7 @@ func TestNewDirsResolution(t *testing.T) {
 }
 
 func TestNewXDGEnv(t *testing.T) {
+	posixOnly(t)
 	xdg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 	st, err := New(Dirs{})
@@ -443,6 +444,7 @@ func TestNewXDGEnv(t *testing.T) {
 }
 
 func TestNewRelativeXDGEnvFallsBackToHome(t *testing.T) {
+	posixOnly(t)
 	home := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", "not-absolute")
 	t.Setenv("HOME", home)
@@ -457,6 +459,7 @@ func TestNewRelativeXDGEnvFallsBackToHome(t *testing.T) {
 }
 
 func TestNewNoHome(t *testing.T) {
+	posixOnly(t)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("HOME", "")
 	if _, err := New(Dirs{}); err == nil {

@@ -1,3 +1,5 @@
+//go:build !windows
+
 package hud
 
 // SetReduced switches reduced motion, as the host's one watch on the desktop's animation

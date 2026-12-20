@@ -105,6 +105,7 @@ func jsonArgs(t *testing.T, m map[string]any) string {
 }
 
 func TestRunCommandPrepareDoesNotExecute(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	p := c.prepare(t, "run_command", `{"command":"echo hi"}`)
 	if n := len(c.cmds.Calls()); n != 0 {
@@ -119,6 +120,7 @@ func TestRunCommandPrepareDoesNotExecute(t *testing.T) {
 }
 
 func TestRunCommandAlwaysNeedsApproval(t *testing.T) {
+	posixOnly(t)
 	// The registry knows nothing of Settings.Approvals: MandatoryApproval must hold for every
 	// argument shape, so ApproveNothing cannot skip the question.
 	for _, a := range []string{
@@ -139,6 +141,7 @@ func TestRunCommandAlwaysNeedsApproval(t *testing.T) {
 }
 
 func TestRunCommandDetailShowsExactCommandAndDir(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	cmd := `rm -rf "$HOME/x" # ünï`
 	p := c.prepare(t, "run_command", jsonArgs(t, map[string]any{"command": cmd, "timeout_seconds": 7}))
@@ -153,6 +156,7 @@ func TestRunCommandDetailShowsExactCommandAndDir(t *testing.T) {
 }
 
 func TestRunCommandExactArgvAndEnv(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.environ = []string{"PATH=/bin", "HOME=/home/u", "ANTHROPIC_API_KEY=sk"}
 	c.cmds.res = CmdResult{Stdout: []byte("hi\n")}
@@ -175,6 +179,7 @@ func TestRunCommandExactArgvAndEnv(t *testing.T) {
 }
 
 func TestRunCommandEnvSanitized(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.environ = []string{
 		"PATH=/bin", "HOME=/home/u", "LC_ALL=C", "LANG=C",
@@ -202,6 +207,7 @@ func TestSanitizeEnvAddsPath(t *testing.T) {
 }
 
 func TestRunCommandNonZeroExit(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.cmds.res = CmdResult{Stdout: []byte("out"), Stderr: []byte("bad\n"), ExitCode: 3}
 	res := c.run(t, "run_command", `{"command":"false"}`)
@@ -213,6 +219,7 @@ func TestRunCommandNonZeroExit(t *testing.T) {
 }
 
 func TestRunCommandSignalAndNoOutput(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.cmds.res = CmdResult{ExitCode: -1}
 	res := c.run(t, "run_command", `{"command":"x"}`)
@@ -227,6 +234,7 @@ func TestRunCommandSignalAndNoOutput(t *testing.T) {
 }
 
 func TestRunCommandTruncationAndIncomplete(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.cmds.res = CmdResult{
 		Stdout: []byte("abc"), StdoutDropped: 500,
@@ -246,6 +254,7 @@ func TestRunCommandTruncationAndIncomplete(t *testing.T) {
 }
 
 func TestRunCommandIncompleteOutputIsAnError(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.cmds.res = CmdResult{Stdout: []byte("part"), OutputIncomplete: true}
 	res := c.run(t, "run_command", `{"command":"x"}`)
@@ -256,6 +265,7 @@ func TestRunCommandIncompleteOutputIsAnError(t *testing.T) {
 }
 
 func TestRunCommandDeadlineCountsEvenIfRunnerReturnsNil(t *testing.T) {
+	posixOnly(t)
 	// A runner that ignores the deadline and returns a normal result afterwards is still a timeout.
 	c := newConvDeps(t)
 	c.cmds.fn = func(ctx context.Context, cmd Cmd) (CmdResult, error) {
@@ -269,6 +279,7 @@ func TestRunCommandDeadlineCountsEvenIfRunnerReturnsNil(t *testing.T) {
 }
 
 func TestRunCommandFailedGroupKillIsNeverReportedAsStopped(t *testing.T) {
+	posixOnly(t)
 	kill := &GroupKillError{Err: errors.New("signal process group 42: operation not permitted")}
 
 	// Timeout joined with a failed kill: an error, not "Timed out ... and was killed".
@@ -324,6 +335,7 @@ func TestRunCommandFailedGroupKillIsNeverReportedAsStopped(t *testing.T) {
 }
 
 func TestRunCommandTimeout(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.cmds.fn = func(ctx context.Context, cmd Cmd) (CmdResult, error) {
 		dl, ok := ctx.Deadline()
@@ -342,6 +354,7 @@ func TestRunCommandTimeout(t *testing.T) {
 }
 
 func TestRunCommandDefaultTimeout(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.cmds.fn = func(ctx context.Context, cmd Cmd) (CmdResult, error) {
 		dl, _ := ctx.Deadline()
@@ -354,6 +367,7 @@ func TestRunCommandDefaultTimeout(t *testing.T) {
 }
 
 func TestRunCommandCancel(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	started := make(chan struct{})
 	c.cmds.fn = func(ctx context.Context, cmd Cmd) (CmdResult, error) {
@@ -382,6 +396,7 @@ func TestRunCommandCancel(t *testing.T) {
 }
 
 func TestRunCommandPreCanceled(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	p := c.prepare(t, "run_command", `{"command":"echo hi"}`)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -395,6 +410,7 @@ func TestRunCommandPreCanceled(t *testing.T) {
 }
 
 func TestRunCommandResetBeforeRun(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	p := c.prepare(t, "run_command", `{"command":"echo hi"}`)
 	c.reg.Reset()
@@ -407,6 +423,7 @@ func TestRunCommandResetBeforeRun(t *testing.T) {
 }
 
 func TestRunCommandRunnerError(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.cmds.err = errors.New("start /bin/sh: boom")
 	p := c.prepare(t, "run_command", `{"command":"x"}`)
@@ -439,6 +456,7 @@ func TestRunCommandInvalid(t *testing.T) {
 }
 
 func TestRunCommandMaxLengthAccepted(t *testing.T) {
+	posixOnly(t)
 	c := newConvDeps(t)
 	c.prepare(t, "run_command", jsonArgs(t, map[string]any{"command": strings.Repeat("a", maxCommandLen)}))
 	c.prepare(t, "run_command", `{"command":"ls","timeout_seconds":300}`)
@@ -446,6 +464,7 @@ func TestRunCommandMaxLengthAccepted(t *testing.T) {
 }
 
 func TestCommandDirResolution(t *testing.T) {
+	posixOnly(t)
 	newReg := func(e Exec) *Registry {
 		r, err := New(Dependencies{Exec: e})
 		if err != nil {

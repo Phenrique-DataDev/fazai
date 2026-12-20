@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -25,6 +24,7 @@ func writeDiscoveryFile(t *testing.T, dir string, content string) string {
 }
 
 func TestDefaultDiscoveryPath(t *testing.T) {
+	posixOnly(t)
 	t.Setenv("XDG_DATA_HOME", "/tmp/custom-xdg-data")
 	got, err := DefaultDiscoveryPath()
 	if err != nil {
@@ -145,9 +145,7 @@ func TestDiscoverValidAndMalformed(t *testing.T) {
 
 	t.Run("FIFO path rejected without blocking", func(t *testing.T) {
 		fifoPath := filepath.Join(t.TempDir(), "local-api.json")
-		if err := syscall.Mkfifo(fifoPath, 0o600); err != nil {
-			t.Fatalf("mkfifo: %v", err)
-		}
+		mkfifo(t, fifoPath)
 		c := New(Options{DiscoveryPath: fifoPath, DisableAutoStart: true})
 
 		errCh := make(chan error, 1)

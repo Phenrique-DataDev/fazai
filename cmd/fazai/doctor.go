@@ -17,8 +17,6 @@ import (
 
 	"github.com/nathabonfim59/fazai/internal/config"
 	"github.com/nathabonfim59/fazai/internal/core"
-	"github.com/nathabonfim59/fazai/internal/desktop/atspi"
-	"github.com/nathabonfim59/fazai/internal/desktop/wayland"
 	"github.com/nathabonfim59/fazai/internal/health"
 	"github.com/nathabonfim59/fazai/internal/takeover"
 )
@@ -54,22 +52,11 @@ func runDoctor(args []string) error {
 // whose health its own watcher reports live. Takeover is required unless the user turned it off in
 // Settings, in which case a failure only warns. The accessibility bus is optional.
 func doctorChecker(s core.Settings, w health.Watcher) *health.Checker {
-	return &health.Checker{Probes: []health.Probe{
+	return &health.Checker{Probes: append([]health.Probe{
 		health.ClaudeProbe(health.ClaudeOptions{}),
 		health.HexProbe(health.HexOptions{}),
 		health.TakeoverProbe(w, s.NeedTakeover),
-		health.WaylandProbe(health.WaylandOptions{Capabilities: wayland.ProbeCapabilities}),
-		health.A11yProbe(dialA11y),
-	}}
-}
-
-// dialA11y connects to the accessibility bus and closes the connection at once.
-func dialA11y(ctx context.Context) error {
-	t, err := atspi.Dial(ctx)
-	if err != nil {
-		return err
-	}
-	return t.Close()
+	}, desktopProbes()...)}
 }
 
 // doctor runs the checks, prints the report to w and returns an error when a required check failed.

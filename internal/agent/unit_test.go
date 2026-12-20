@@ -126,6 +126,7 @@ func TestMCPConfig(t *testing.T) {
 }
 
 func TestResolveExecutable(t *testing.T) {
+	posixOnly(t)
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "tool")
 	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755); err != nil {
@@ -496,6 +497,7 @@ func TestClosedErrorMatchesErrClosed(t *testing.T) {
 }
 
 func TestMakePrivateDir(t *testing.T) {
+	posixOnly(t)
 	run := t.TempDir()
 	dir, err := makePrivateDir([]string{"XDG_RUNTIME_DIR=" + run})
 	if err != nil {

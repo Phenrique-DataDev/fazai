@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -44,7 +43,7 @@ func SocketPath() string {
 	}
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	if dir == "" {
-		dir = filepath.Join(os.TempDir(), fmt.Sprintf("fazai-%d", os.Getuid()))
+		dir = fallbackRuntimeDir()
 	}
 	return filepath.Join(dir, "fazai", "fazai.sock")
 }
@@ -121,21 +120,6 @@ func (s *Server) Serve(ctx context.Context) error {
 			s.serveConn(ctx, uc)
 		}()
 	}
-}
-
-func samePeer(c *net.UnixConn) bool {
-	raw, err := c.SyscallConn()
-	if err != nil {
-		return false
-	}
-	var cred *syscall.Ucred
-	var credErr error
-	if err := raw.Control(func(fd uintptr) {
-		cred, credErr = syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
-	}); err != nil || credErr != nil || cred == nil {
-		return false
-	}
-	return int(cred.Uid) == os.Getuid()
 }
 
 func (s *Server) serveConn(ctx context.Context, c net.Conn) {

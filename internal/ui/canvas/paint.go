@@ -1,3 +1,5 @@
+//go:build !windows
+
 package canvas
 
 // This file is the overlay renderer's frame path. A Painter belongs to one output: Update turns

@@ -1,3 +1,5 @@
+//go:build !windows
+
 package atspi
 
 // roleNames maps AT-SPI role numbers (atspi-constants.h, AtspiRole) to the names atspi_role_get_name

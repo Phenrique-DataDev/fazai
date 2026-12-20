@@ -20,9 +20,6 @@ import (
 	"github.com/nathabonfim59/fazai/internal/config"
 	"github.com/nathabonfim59/fazai/internal/core"
 	"github.com/nathabonfim59/fazai/internal/desktop"
-	"github.com/nathabonfim59/fazai/internal/desktop/atspi"
-	"github.com/nathabonfim59/fazai/internal/desktop/niri"
-	"github.com/nathabonfim59/fazai/internal/desktop/wayland"
 	"github.com/nathabonfim59/fazai/internal/health"
 	"github.com/nathabonfim59/fazai/internal/hexapi"
 	"github.com/nathabonfim59/fazai/internal/ipc"
@@ -105,21 +102,16 @@ func newCore(ctx context.Context, overlay core.Overlay, _ daemonOptions) (corePa
 	if err != nil {
 		return nil, fmt.Errorf("settings: %w", err)
 	}
-	nc := &niri.Client{}
-	screen := &wayland.Screen{}
-	if nc.Available() {
-		screen.FocusedOutput = nc.FocusedOutput
-	}
-	// The AT-SPI backend dials the accessibility bus on its first call, so a daemon without one
-	// still starts and elements fails in plain words. buildCore owns it and closes it.
-	a11y := atspi.New(atspi.Config{Windows: nc})
+	// The desktop backends come from platform_<os>.go: Wayland, niri and AT-SPI on Linux, Win32 on
+	// Windows. buildCore owns a closable A11y and closes it.
+	b := desktopBackends()
 	return buildCore(ctx, coreDeps{
 		Settings:    settings,
-		Screen:      screen,
-		Input:       wayland.NewInput(),
-		Windows:     nc,
+		Screen:      b.Screen,
+		Input:       b.Input,
+		Windows:     b.Windows,
 		Overlay:     overlay,
-		A11y:        a11y,
+		A11y:        b.A11y,
 		Store:       store,
 		CheckHealth: daemonChecker().Run,
 		Voice:       orchestrator.HexVoice(hexapi.New(hexapi.Options{})),
@@ -133,12 +125,10 @@ func newCore(ctx context.Context, overlay core.Overlay, _ daemonOptions) (corePa
 // live, and a probe would open the input devices a second time. The accessibility probe dials a
 // connection of its own, separate from the backend the tools use.
 func daemonChecker() *health.Checker {
-	return &health.Checker{Probes: []health.Probe{
+	return &health.Checker{Probes: append([]health.Probe{
 		health.ClaudeProbe(health.ClaudeOptions{}),
 		health.HexProbe(health.HexOptions{}),
-		health.WaylandProbe(health.WaylandOptions{Capabilities: wayland.ProbeCapabilities}),
-		health.A11yProbe(dialA11y),
-	}}
+	}, desktopProbes()...)}
 }
 
 // buildCore is the one constructor of the daemon core. ctx is the daemon's lifetime; the core

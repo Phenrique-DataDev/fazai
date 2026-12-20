@@ -353,6 +353,7 @@ func TestM2ToolsListIsCompleteAndSchemasAreSound(t *testing.T) {
 // Every acting tool goes through the controller's gate (Mutates or RequiresTakeover), only
 // run_command carries the mandatory approval, and the consequential flag needs a detail.
 func TestM2PreparedFlagsAcrossTheRegistry(t *testing.T) {
+	posixOnly(t)
 	reg, err := tools.New(tools.Dependencies{
 		Screen: &fakedesk.Screen{}, Input: &fakedesk.Input{}, Windows: fakedesk.NewWindows(),
 		A11y: &fakedesk.A11y{}, Overlay: core.NopOverlay{},
@@ -554,6 +555,7 @@ func TestM2ElementsWithoutABackendIsAPlainToolError(t *testing.T) {
 // ---- run_command ----
 
 func TestM2RunCommandAlwaysAsksAndRunsOnlyAfterAllow(t *testing.T) {
+	posixOnly(t)
 	for _, mode := range []core.ApprovalMode{core.ApproveNothing, core.ApproveConsequential, core.ApproveEverything} {
 		t.Run(string(mode), func(t *testing.T) {
 			s := core.DefaultSettings()
@@ -616,6 +618,7 @@ func TestM2RunCommandAlwaysAsksAndRunsOnlyAfterAllow(t *testing.T) {
 }
 
 func TestM2RunCommandDeniedExpiredOrCancelledNeverRuns(t *testing.T) {
+	posixOnly(t)
 	const cmdArgs = `{"command":"rm -rf ~/important"}`
 
 	t.Run("deny", func(t *testing.T) {
@@ -683,6 +686,7 @@ func TestM2RunCommandDeniedExpiredOrCancelledNeverRuns(t *testing.T) {
 // ---- helper tools through the fake exec and overlay ----
 
 func TestM2DesktopHelpersUseExactArgvAndNeverTheShell(t *testing.T) {
+	posixOnly(t)
 	outs := make(chan toolOut, 16)
 	m := newM2(t, m2Opts{}, func(ctx context.Context, call callFn) {
 		outs <- call(ctx, "launch_app", `{"app":"firefox.desktop"}`)
@@ -843,6 +847,7 @@ func TestM2TakeoverPausesAWaitAndRefusesEveryLaterCall(t *testing.T) {
 }
 
 func TestM2TakeoverStopsARunningCommandWithoutReplay(t *testing.T) {
+	posixOnly(t)
 	outs := make(chan toolOut, 4)
 	m := newM2(t, m2Opts{}, func(ctx context.Context, call callFn) {
 		outs <- call(ctx, "run_command", `{"command":"sleep 60"}`)
@@ -897,6 +902,7 @@ func TestM2TakeoverStopsARunningCommandWithoutReplay(t *testing.T) {
 }
 
 func TestM2EscapeWhileACommandAwaitsApprovalDeniesIt(t *testing.T) {
+	posixOnly(t)
 	outs := make(chan toolOut, 2)
 	m := newM2(t, m2Opts{}, func(ctx context.Context, call callFn) {
 		outs <- call(ctx, "run_command", `{"command":"echo hi"}`)
@@ -921,6 +927,7 @@ func TestM2EscapeWhileACommandAwaitsApprovalDeniesIt(t *testing.T) {
 }
 
 func TestM2UnhealthyTakeoverRefusesActingToolsButNotReaders(t *testing.T) {
+	posixOnly(t)
 	w := newFakeWatcher()
 	w.behave = func(_ int, ctx context.Context, _ func(takeover.Health)) error {
 		<-ctx.Done() // never reports: takeover detection stays down
@@ -1058,6 +1065,7 @@ func TestCoreCloseReportsA11yCloseFailure(t *testing.T) {
 }
 
 func TestNewCoreOwnsALazyAtspiBackend(t *testing.T) {
+	posixOnly(t)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	c, err := newCore(context.Background(), core.NopOverlay{}, daemonOptions{})
@@ -1113,6 +1121,7 @@ func (fc *fakeClaudeProc) m2Tour() string {
 }
 
 func TestM2VerticalToolTourWithFakeClaude(t *testing.T) {
+	posixOnly(t)
 	e := newFakeEnv(t, "")
 	a11y, run, ov := &fakedesk.A11y{}, newRecRunner(), &recOverlay{}
 	run.setReply(func(tools.Cmd) tools.CmdResult { return tools.CmdResult{Stdout: []byte("vertical\n")} })

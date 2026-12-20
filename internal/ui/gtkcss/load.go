@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Package gtkcss loads GTK CSS without the crash in gotk4's parse error reporting.
 package gtkcss
 

@@ -5,15 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"strings"
 	"sync"
-	"syscall"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
 // drainDelay bounds how long Wait lingers on output pipes that a process outside the command's
@@ -55,7 +49,7 @@ func (execRunner) Run(ctx context.Context, c Cmd) (CmdResult, error) {
 	cmd.Dir = c.Dir
 	// A nil Env would inherit the daemon's environment: always pass a non-nil one.
 	cmd.Env = append([]string{}, c.Env...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	setProcGroup(cmd)
 	cmd.WaitDelay = drainDelay
 	var stdout, stderr limitBuffer
 	if !c.Detached {
@@ -72,6 +66,11 @@ func (execRunner) Run(ctx context.Context, c Cmd) (CmdResult, error) {
 		return CmdResult{}, fmt.Errorf("start %s: %w", c.Argv[0], err)
 	}
 	pid := cmd.Process.Pid
+	if err := joinGroup(cmd); err != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return CmdResult{}, fmt.Errorf("start %s: %w", c.Argv[0], err)
+	}
 
 	var (
 		mu       sync.Mutex // orders group signals against the reap
@@ -115,13 +114,14 @@ func (execRunner) Run(ctx context.Context, c Cmd) (CmdResult, error) {
 		kerr = &GroupKillError{Err: errors.Join(killErrs...)}
 	}
 	mu.Unlock()
-	if werr != nil && !errors.Is(werr, unix.ECHILD) {
+	if werr != nil && !isNoChild(werr) {
 		// Group ownership is unproven: only the process we still hold a handle on is killed.
 		_ = cmd.Process.Kill()
 	}
 	exitErr := cmd.Wait()
 	close(watchEnd)
 	watchWG.Wait()
+	releaseGroup(pid)
 
 	res := CmdResult{
 		Stdout: stdout.buf.Bytes(), Stderr: stderr.buf.Bytes(),
@@ -150,58 +150,6 @@ func (execRunner) Run(ctx context.Context, c Cmd) (CmdResult, error) {
 		return res, fmt.Errorf("wait for %s to exit: %w", c.Argv[0], werr)
 	}
 	return res, nil
-}
-
-// killGroup SIGKILLs the process group led by pid. A group that is already gone (ESRCH) is
-// expected and not an error. Any other failure is reported, and the process we own is killed
-// directly as a fallback so a stuck command cannot outlast its deadline. The caller holds the
-// lock that keeps the leader unreaped.
-func killGroup(cmd *exec.Cmd, pid int) error {
-	err := syscall.Kill(-pid, syscall.SIGKILL)
-	if err == nil || errors.Is(err, syscall.ESRCH) {
-		return nil
-	}
-	if kerr := cmd.Process.Kill(); kerr != nil && !errors.Is(kerr, os.ErrProcessDone) {
-		return fmt.Errorf("signal process group %d: %w (and killing the process: %v)", pid, err, kerr)
-	}
-	return fmt.Errorf("signal process group %d: %w (the process itself was killed)", pid, err)
-}
-
-// lookPath resolves name like exec.LookPath but against the PATH in env. A name with a slash is
-// used as is. Empty and relative PATH entries are skipped: they would depend on the working
-// directory.
-func lookPath(name string, env []string) (string, error) {
-	if strings.Contains(name, "/") {
-		return name, nil
-	}
-	pathVar := ""
-	for _, kv := range env {
-		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
-			pathVar = v
-		}
-	}
-	for _, dir := range filepath.SplitList(pathVar) {
-		if !filepath.IsAbs(dir) {
-			continue
-		}
-		p := filepath.Join(dir, name)
-		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {
-			return p, nil
-		}
-	}
-	return "", exec.ErrNotFound
-}
-
-// waitExit blocks until the process has exited without reaping it, so its pid stays reserved
-// while stragglers of its group are signalled. Any error means that could not be established.
-func waitExit(pid int) error {
-	var info unix.Siginfo
-	for {
-		err := unix.Waitid(unix.P_PID, pid, &info, unix.WEXITED|unix.WNOWAIT, nil)
-		if err != unix.EINTR {
-			return err
-		}
-	}
 }
 
 // limitBuffer keeps the first max bytes written and counts the rest. Write always succeeds so the

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -63,6 +62,7 @@ func writeHistFile(t *testing.T, st *Store, name, body string) {
 }
 
 func TestSaveLoadRoundtripRestart(t *testing.T) {
+	posixOnly(t)
 	st, histDir := newHistStore(t)
 	in := sampleConv()
 	if err := st.SaveConversation(in); err != nil {
@@ -318,9 +318,7 @@ func TestLoadConvRejectsNonRegularFile(t *testing.T) {
 	if err := os.MkdirAll(st.HistoryDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := syscall.Mkfifo(st.conversationPath("c1"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	mkfifo(t, st.conversationPath("c1"))
 	done := make(chan error, 1)
 	go func() {
 		_, err := st.LoadConversation("c1")
@@ -573,6 +571,7 @@ func TestLoadReturnsCopies(t *testing.T) {
 }
 
 func TestNewXDGStateEnv(t *testing.T) {
+	posixOnly(t)
 	xdg := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", xdg)
 	st, err := New(Dirs{Config: t.TempDir()})
@@ -586,6 +585,7 @@ func TestNewXDGStateEnv(t *testing.T) {
 }
 
 func TestNewStateFallbackHome(t *testing.T) {
+	posixOnly(t)
 	home := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", "not-absolute")
 	t.Setenv("HOME", home)

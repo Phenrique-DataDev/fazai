@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Package layershell places GTK4 windows on wlr-layer-shell layers (overlay HUD, click-through
 // annotation canvas) through gtk4-layer-shell. It must be the only cgo bridge to that library.
 package layershell

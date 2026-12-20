@@ -18,7 +18,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"syscall"
 	"unicode"
 
 	"github.com/nathabonfim59/fazai/internal/core"
@@ -56,23 +55,6 @@ func New(dirs Dirs) (*Store, error) {
 	return &Store{configDir: cfg, stateDir: st}, nil
 }
 
-func xdgDir(injected, env, fallback string) (string, error) {
-	if injected != "" {
-		if !filepath.IsAbs(injected) {
-			return "", fmt.Errorf("config: directory %q is not absolute", injected)
-		}
-		return filepath.Clean(injected), nil
-	}
-	if base := os.Getenv(env); filepath.IsAbs(base) {
-		return filepath.Join(base, "fazai"), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("config: cannot resolve %s (set it or $HOME): %w", env, err)
-	}
-	return filepath.Join(home, fallback, "fazai"), nil
-}
-
 // SettingsPath is the file LoadSettings and SaveSettings use.
 func (s *Store) SettingsPath() string {
 	return filepath.Join(s.configDir, settingsFile)
@@ -107,10 +89,7 @@ func (s *Store) LoadSettings() (core.Settings, error) {
 // waiting on a writer, and the regular-file check plus the bounded reader keep races and
 // growth from escaping the size cap.
 func readPrivateFile(path string, limit int64) ([]byte, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if errors.Is(err, syscall.ELOOP) {
-		return nil, fmt.Errorf("config: %s is a symlink", path)
-	}
+	f, err := openNoFollow(path)
 	if err != nil {
 		return nil, err
 	}
@@ -226,15 +205,6 @@ func writePrivateFile(dir, path, tmpPattern, kind string, data []byte) error {
 		return fmt.Errorf("config: finish %s write: %w", kind, err)
 	}
 	return nil
-}
-
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	return d.Sync()
 }
 
 // Validate reports the first problem in set, or nil. Empty means "use the default" only for

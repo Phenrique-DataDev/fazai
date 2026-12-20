@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Package uitest holds test-only helpers for verifying the fazai UI on real
 // captures: WCAG contrast sampling of full-size grim PNGs, per-output scene
 // loading with stale-frame detection, and decoding of the base64 PNG stream

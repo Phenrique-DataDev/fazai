@@ -20,7 +20,6 @@ const (
 	maxCommandLen         = 8 << 10  // bytes of the command line
 	maxOutputPerStream    = 32 << 10 // bytes kept of each of stdout and stderr
 	helperTimeout         = 15 * time.Second
-	defaultPath           = "/usr/local/bin:/usr/bin:/bin"
 )
 
 // Cmd is one process to run. Argv[0] is looked up in PATH; nothing here ever goes through a
@@ -248,7 +247,7 @@ func sanitizeEnv(environ []string) []string {
 		if !ok || k == "" || !envAllowed(k) {
 			continue
 		}
-		if k == "PATH" {
+		if isPathKey(k) {
 			hasPath = true
 		}
 		out = append(out, kv)
@@ -262,7 +261,7 @@ func sanitizeEnv(environ []string) []string {
 func runCommandDef() *toolDef {
 	return &toolDef{
 		name: "run_command",
-		desc: "Run a shell command with /bin/sh -c and return its exit code, stdout and stderr (each truncated past 32 KiB). " +
+		desc: "Run a shell command with " + shellName + " and return its exit code, stdout and stderr (each truncated past 32 KiB). " +
 			"The user is always asked to approve the exact command first. Use it only when no other tool can do the job; " +
 			"it runs in the user's home directory and is killed, with the processes it started in its process group, after timeout_seconds " +
 			"(default 30, at most 300); background jobs in that same process group do not outlive it. To open an app or URL use launch_app or open_url instead.",
@@ -306,7 +305,7 @@ func runCommandDef() *toolDef {
 				if err := r.verifyTarget(ctx, ground{gen: gen}); err != nil {
 					return mcp.CallResult{}, err
 				}
-				c := Cmd{Argv: []string{"/bin/sh", "-c", cmdline}, Dir: dir, Env: r.cmdEnv(),
+				c := Cmd{Argv: shellArgv(cmdline), Dir: dir, Env: r.cmdEnv(),
 					MaxOutput: maxOutputPerStream, ReapGroup: true}
 				res, timedOut, err := r.execute(ctx, c, timeout)
 				if err != nil {

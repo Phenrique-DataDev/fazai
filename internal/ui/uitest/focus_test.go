@@ -1,3 +1,5 @@
+//go:build !windows
+
 package uitest
 
 // Focus proof for the HUD's keyboard-on-demand surfaces (the entry and the approval

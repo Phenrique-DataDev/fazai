@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Package ui hosts fazai's GTK4 daemon lifecycle, main-loop event dispatch,
 // capture-safe surface overlay and HUD integration.
 package ui

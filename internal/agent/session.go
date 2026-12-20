@@ -11,10 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
 const (
@@ -204,7 +201,7 @@ func newSession(ctx context.Context, opts Options) (*Session, error) {
 	cmd.Stderr = s.diag
 	cmd.WaitDelay = time.Second
 	// Own process group so a kill also takes the MCP child.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	setProcGroup(cmd)
 	if err := cmd.Start(); err != nil {
 		inR.Close()
 		inW.Close()
@@ -213,6 +210,7 @@ func newSession(ctx context.Context, opts Options) (*Session, error) {
 		os.RemoveAll(dir)
 		return nil, fmt.Errorf("start Claude: %w", err)
 	}
+	joinGroup(cmd)
 	// The child holds its ends; closing ours makes EOF/EPIPE reflect the child's life.
 	inR.Close()
 	outW.Close()
@@ -275,7 +273,7 @@ func (s *Session) signalGroup() {
 	s.killMu.Lock()
 	defer s.killMu.Unlock()
 	if !s.reapStarted {
-		_ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL)
+		killGroup(s.cmd.Process.Pid)
 	}
 }
 
@@ -336,18 +334,6 @@ func (s *Session) closedErr() error {
 	return &closedError{cause: cause, diag: s.diag.Text(s.secrets...)}
 }
 
-// waitExit blocks until the process has exited without reaping it, so its pid stays reserved
-// while stragglers of its group are signalled. Any error means that could not be established.
-func waitExit(pid int) error {
-	var info unix.Siginfo
-	for {
-		err := unix.Waitid(unix.P_PID, pid, &info, unix.WEXITED|unix.WNOWAIT, nil)
-		if err != unix.EINTR {
-			return err
-		}
-	}
-}
-
 // waitLoop reaps the process, kills stragglers of its group, lets the reader drain what the
 // process wrote before it exited, and releases resources.
 func (s *Session) waitLoop(outR *os.File) {
@@ -357,15 +343,16 @@ func (s *Session) waitLoop(outR *os.File) {
 	if werr == nil {
 		// The leader is a zombie or gone but not yet reaped: its pid is still ours.
 		// Grandchildren (the MCP proxy) must not outlive Claude or hold the stream open.
-		_ = syscall.Kill(-pid, syscall.SIGKILL)
+		killGroup(pid)
 	}
 	// From here on the pid may be reused: never signal the group again.
 	s.reapStarted = true
 	s.killMu.Unlock()
+	releaseGroup(pid)
 	if werr != nil {
 		// Ownership of the group is unproven (ECHILD or worse), so only the process we still
 		// hold a handle on is killed, never the group id.
-		if !errors.Is(werr, unix.ECHILD) {
+		if !isNoChild(werr) {
 			_ = s.cmd.Process.Kill()
 		}
 		s.fail(fmt.Errorf("wait for Claude to exit: %w", werr))

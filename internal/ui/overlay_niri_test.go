@@ -1,3 +1,5 @@
+//go:build !windows
+
 package ui
 
 // Live click-through overlay proof on a private niri winit session (Boat only,

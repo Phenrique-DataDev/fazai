@@ -267,6 +267,7 @@ func TestClaudeFailedGroupKillIsReported(t *testing.T) {
 // covered by the tools tests; these check what health relies on: bounded stdout, dropped stderr,
 // exactly the given directory and environment, exit status mapping and a bounded stop on cancel.
 func TestRunProgramBoundsStdoutAndDropsStderr(t *testing.T) {
+	posixOnly(t)
 	fixture := filepath.Join(t.TempDir(), "big.txt") // finite, larger than the cap
 	if err := os.WriteFile(fixture, []byte(strings.Repeat("x", 3*maxCapture)), 0o600); err != nil {
 		t.Fatal(err)
@@ -286,6 +287,7 @@ func TestRunProgramBoundsStdoutAndDropsStderr(t *testing.T) {
 }
 
 func TestRunProgramReturnsCompleteOutput(t *testing.T) {
+	posixOnly(t)
 	script := writeScript(t, `echo '{"loggedIn": true}'`)
 	out, err := runProgram(context.Background(), script, nil, []string{"PATH=/usr/bin:/bin"}, t.TempDir())
 	if err != nil || strings.TrimSpace(string(out)) != `{"loggedIn": true}` {
@@ -294,6 +296,7 @@ func TestRunProgramReturnsCompleteOutput(t *testing.T) {
 }
 
 func TestRunProgramReportsExitStatusWithStdout(t *testing.T) {
+	posixOnly(t)
 	script := writeScript(t, `echo '{"loggedIn": false}'; exit 3`)
 	out, err := runProgram(context.Background(), script, nil, []string{"PATH=/usr/bin:/bin"}, t.TempDir())
 	var ee *ExitStatusError
@@ -305,6 +308,7 @@ func TestRunProgramReportsExitStatusWithStdout(t *testing.T) {
 // A program that never answers is stopped when its context ends (exec so the stand-in is the
 // sleeping process itself).
 func TestRunProgramStopsAtDeadline(t *testing.T) {
+	posixOnly(t)
 	script := writeScript(t, `exec sleep 30`)
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()

@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/color"
 	"image/png"
 	"math"
+	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/nathabonfim59/fazai/internal/core"
 	"github.com/nathabonfim59/fazai/internal/desktop"
@@ -178,6 +180,11 @@ func inventory(outs []desktop.Output, imaged desktop.Output, ib image.Rectangle)
 // scaleDown returns src unchanged when its long edge already fits, else an aspect-preserving
 // downscale to maxEdge by area averaging over independent x/y source ratios, with sampling
 // bounded to the source rect. Checks ctx once per row so a cancel aborts promptly.
+//
+// Speed: the x footprint of every destination column (first source column and per-column
+// weights) depends only on x, so it is computed once instead of once per row; pixels are read
+// straight from Pix; rows are split across CPUs. Each pixel still sums the same terms in the same
+// order (w = wx*wy, then R*w), so the result is bit-identical to the straightforward filter.
 func scaleDown(ctx context.Context, src *image.RGBA, maxEdge int) (*image.RGBA, error) {
 	b := src.Bounds()
 	sw, sh := b.Dx(), b.Dy()
@@ -192,44 +199,94 @@ func scaleDown(ctx context.Context, src *image.RGBA, maxEdge int) (*image.RGBA, 
 	rx := float64(sw) / float64(dw)
 	ry := float64(sh) / float64(dh)
 	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
-	for y := 0; y < dh; y++ {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		y0, y1 := float64(y)*ry, math.Min(float64(y+1)*ry, float64(sh))
-		sy0, sy1 := int(math.Floor(y0)), min(int(math.Ceil(y1)), sh)
-		for x := 0; x < dw; x++ {
-			x0, x1 := float64(x)*rx, math.Min(float64(x+1)*rx, float64(sw))
-			sx0, sx1 := int(math.Floor(x0)), min(int(math.Ceil(x1)), sw)
-			var rr, gg, bb, aa, tot float64
-			for sy := sy0; sy < sy1; sy++ {
-				wy := math.Min(y1, float64(sy+1)) - math.Max(y0, float64(sy))
-				if wy <= 0 {
-					continue
-				}
-				for sx := sx0; sx < sx1; sx++ {
-					wx := math.Min(x1, float64(sx+1)) - math.Max(x0, float64(sx))
-					w := wx * wy
-					if w <= 0 {
+
+	cols := make([]span, dw)
+	var colW []float64 // one backing array for every column's weights
+	for x := range cols {
+		x0, x1 := float64(x)*rx, math.Min(float64(x+1)*rx, float64(sw))
+		cols[x], colW = footprint(colW, x0, x1, sw)
+	}
+
+	var next atomic.Int64
+	var failed atomic.Bool
+	row := func() {
+		var rowW []float64 // reused by every row this worker filters
+		for {
+			y := int(next.Add(1) - 1)
+			if y >= dh || failed.Load() {
+				return
+			}
+			if ctx.Err() != nil {
+				failed.Store(true)
+				return
+			}
+			y0, y1 := float64(y)*ry, math.Min(float64(y+1)*ry, float64(sh))
+			var r span
+			r, rowW = footprint(rowW[:0], y0, y1, sh)
+			out := dst.Pix[y*dst.Stride : y*dst.Stride+dw*4]
+			for x, c := range cols {
+				var rr, gg, bb, aa, tot float64
+				for j, wy := range r.w {
+					if wy <= 0 {
 						continue
 					}
-					c := src.RGBAAt(b.Min.X+sx, b.Min.Y+sy)
-					rr += float64(c.R) * w
-					gg += float64(c.G) * w
-					bb += float64(c.B) * w
-					aa += float64(c.A) * w
-					tot += w
+					line := src.Pix[src.PixOffset(b.Min.X, b.Min.Y+r.first+j):]
+					for i, wx := range c.w {
+						w := wx * wy
+						if w <= 0 {
+							continue
+						}
+						p := line[(c.first+i)*4 : (c.first+i)*4+4 : (c.first+i)*4+4]
+						rr += float64(p[0]) * w
+						gg += float64(p[1]) * w
+						bb += float64(p[2]) * w
+						aa += float64(p[3]) * w
+						tot += w
+					}
 				}
-			}
-			if tot > 0 {
-				dst.SetRGBA(x, y, color.RGBA{
-					R: uint8(rr/tot + 0.5),
-					G: uint8(gg/tot + 0.5),
-					B: uint8(bb/tot + 0.5),
-					A: uint8(aa/tot + 0.5),
-				})
+				if tot > 0 {
+					o := out[x*4 : x*4+4 : x*4+4]
+					o[0] = uint8(rr/tot + 0.5)
+					o[1] = uint8(gg/tot + 0.5)
+					o[2] = uint8(bb/tot + 0.5)
+					o[3] = uint8(aa/tot + 0.5)
+				}
 			}
 		}
 	}
+	workers := min(runtime.GOMAXPROCS(0), dh, maxScaleWorkers)
+	var wg sync.WaitGroup
+	for range workers - 1 {
+		wg.Go(row)
+	}
+	row()
+	wg.Wait()
+	if failed.Load() {
+		return nil, ctx.Err()
+	}
 	return dst, nil
+}
+
+// maxScaleWorkers caps the goroutines one screenshot uses: past a few the memory bandwidth, not
+// the arithmetic, limits the filter, and the rest of the desktop keeps its CPUs.
+const maxScaleWorkers = 8
+
+// span is the source footprint of one destination column or row: the first source index and the
+// coverage weight of each source index from there.
+type span struct {
+	first int
+	w     []float64
+}
+
+// footprint is the per-pixel weight computation of the area filter, done once per column or row:
+// the overlap of [s, s+1) with [a0, a1), for s from floor(a0) to ceil(a1) bounded to n. The weights
+// are appended to buf, which is returned grown; the span keeps a full slice expression, so a later
+// append never writes over it.
+func footprint(buf []float64, a0, a1 float64, n int) (span, []float64) {
+	s0, s1 := int(math.Floor(a0)), min(int(math.Ceil(a1)), n)
+	start := len(buf)
+	for s := s0; s < s1; s++ {
+		buf = append(buf, math.Min(a1, float64(s+1))-math.Max(a0, float64(s)))
+	}
+	return span{first: s0, w: buf[start:len(buf):len(buf)]}, buf
 }

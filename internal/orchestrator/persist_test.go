@@ -241,6 +241,7 @@ func TestPersistRestartRealStore(t *testing.T) {
 	a := h.runTurn(nil, "first question", "first answer")
 	h.runTurn(a, "second question", "second answer")
 	first := h.c.Status().Conversation
+	nextClockTick()
 	set := h.c.Settings()
 	set.Model = "opus"
 	set.HUDEdge = "bottom"
@@ -730,6 +731,7 @@ func TestPersistArchiveSavedAndDeleted(t *testing.T) {
 	h := newHarness(t, withStore(fst))
 	h.runTurn(nil, "one", "r1")
 	id1 := h.c.Status().Conversation.ID
+	nextClockTick()
 	h.c.NewConversation()
 	a := h.runTurn(nil, "two", "r2")
 	id2 := h.c.Status().Conversation.ID

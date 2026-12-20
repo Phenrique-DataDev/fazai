@@ -1,3 +1,5 @@
+//go:build !windows
+
 package ui
 
 // Live proof of the main window as the daemon hosts it: real App.Run, the real GTK window with

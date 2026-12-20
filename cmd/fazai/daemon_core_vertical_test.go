@@ -646,6 +646,7 @@ func (c *collector) reply() string {
 }
 
 func TestVerticalTypedAskWithFakeClaude(t *testing.T) {
+	posixOnly(t)
 	e := newFakeEnv(t, "")
 	h := processHarness(t, e, nil)
 	c := h.subscribe()
@@ -692,6 +693,7 @@ func TestVerticalTypedAskWithFakeClaude(t *testing.T) {
 }
 
 func TestVerticalVoiceWithFakeClaude(t *testing.T) {
+	posixOnly(t)
 	e := newFakeEnv(t, "")
 	h := processHarness(t, e, nil)
 	h.voice.text = "take a screenshot please"
@@ -742,6 +744,7 @@ func userMessage(c *collector) string {
 }
 
 func TestVerticalWrongCapabilityNeverReachesTools(t *testing.T) {
+	posixOnly(t)
 	e := newFakeEnv(t, "wrongcap")
 	h := processHarness(t, e, nil)
 	c := h.subscribe()
@@ -764,6 +767,7 @@ func TestVerticalWrongCapabilityNeverReachesTools(t *testing.T) {
 }
 
 func TestVerticalTargetedCancelThroughMCPChild(t *testing.T) {
+	posixOnly(t)
 	e := newFakeEnv(t, "")
 	settings := core.DefaultSettings()
 	settings.Approvals = core.ApproveEverything
@@ -798,6 +802,7 @@ func TestVerticalTargetedCancelThroughMCPChild(t *testing.T) {
 
 // Shutting down mid-turn kills and reaps the fake claude and its MCP child.
 func TestVerticalShutdownReapsProcesses(t *testing.T) {
+	posixOnly(t)
 	e := newFakeEnv(t, "")
 	settings := core.DefaultSettings()
 	settings.Approvals = core.ApproveEverything

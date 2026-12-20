@@ -8,7 +8,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -30,19 +29,6 @@ type endpoint struct {
 
 func (e endpoint) baseURL() string {
 	return fmt.Sprintf("http://127.0.0.1:%d", e.info.Port)
-}
-
-// DefaultDiscoveryPath returns $XDG_DATA_HOME/hex/local-api.json when XDG_DATA_HOME is
-// set to an absolute path, falling back to ~/.local/share/hex/local-api.json otherwise.
-func DefaultDiscoveryPath() (string, error) {
-	if xdg := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); xdg != "" && filepath.IsAbs(xdg) {
-		return filepath.Join(xdg, "hex", "local-api.json"), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("resolve home directory for Hex discovery: %w", err)
-	}
-	return filepath.Join(home, ".local", "share", "hex", "local-api.json"), nil
 }
 
 func readDiscovery(ctx context.Context, path string) (endpoint, error) {
