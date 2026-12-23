@@ -41,6 +41,8 @@ type display struct {
 	Out desktop.Output
 	Dev pxRect
 	Sc  scale
+	// Per is the device pixels in one unit of the desktop's layout, where they differ; 0 is 1.
+	Per float64
 }
 
 // overlay is core.Overlay for the Windows HUD and the registry of every fazai surface. Its

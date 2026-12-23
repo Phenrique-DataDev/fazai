@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux
 
 // Package pagetest is the shared harness for the live tests of the window pages
 // (conversations, settings, setup). It shows one page inside a simulated window on the

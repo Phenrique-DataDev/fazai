@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nathabonfim59/fazai/internal/agent"
 	"github.com/nathabonfim59/fazai/internal/config"
 	"github.com/nathabonfim59/fazai/internal/core"
 	fakedesk "github.com/nathabonfim59/fazai/internal/desktop/fake"
@@ -153,6 +154,10 @@ func TestDaemonCheckerUsesSelectedAgentProbe(t *testing.T) {
 	isolateProfile(t)
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // the per-user install folders must be empty too
+	openCode := "OpenCode isn't installed"
+	if agent.OpenCodeUnsupported() != nil {
+		openCode = "OpenCode isn't supported on macOS"
+	}
 	for _, tc := range []struct {
 		kind    core.AgentKind
 		label   string
@@ -160,7 +165,7 @@ func TestDaemonCheckerUsesSelectedAgentProbe(t *testing.T) {
 	}{
 		{core.AgentClaude, "Claude Code", "Claude Code isn't installed"},
 		{core.AgentCodex, "Codex CLI", "Codex CLI isn't installed"},
-		{core.AgentOpenCode, "OpenCode", "OpenCode isn't installed"},
+		{core.AgentOpenCode, "OpenCode", openCode},
 	} {
 		t.Run(string(tc.kind), func(t *testing.T) {
 			var agents []health.Probe

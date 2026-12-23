@@ -66,6 +66,7 @@ func runFakeCodexTurnScript(scenario string) {
 	fakeCodexLog(record, map[string]any{
 		"kind": "start", "pid": os.Getpid(), "argv": os.Args[1:], "cwd": cwd, "env": os.Environ(),
 	})
+	defer fakeCodexOpenDatabases(script.Startup)()
 	in := bufio.NewReaderSize(os.Stdin, 1<<20)
 	turnStarts := 0
 	for {

@@ -17,12 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/nathabonfim59/fazai/internal/tools"
 )
 
-// POSIX-only RPC process tests: they prove process-group signalling through pidfds and /proc.
+// POSIX-only RPC process tests: they prove process-group signalling. The handle on a
+// process and its start time come from rpc_process_{linux,darwin}_test.go.
 // The Windows counterparts are in rpc_process_windows_test.go.
 
 // rpcStragglerRecord is what the straggler fake writes to its pidfile: the pid and its kernel
@@ -32,65 +31,8 @@ func rpcStragglerRecord(pid int) string {
 	return fmt.Sprintf("%d %s", pid, st)
 }
 
-// rpcProcStartTime returns the kernel start time of pid, used to verify that a numeric pid read
-// back from a file still names the process this test started before signalling it.
-func rpcProcStartTime(pid int) (string, error) {
-	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-	if err != nil {
-		return "", err
-	}
-	s := string(b)
-	i := strings.LastIndex(s, ") ")
-	if i < 0 {
-		return "", errors.New("unexpected /proc stat format")
-	}
-	fields := strings.Fields(s[i+2:])
-	if len(fields) < 20 {
-		return "", errors.New("short /proc stat")
-	}
-	return fields[19], nil
-}
-
-func rpcProcState(pid int) (string, error) {
-	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-	if err != nil {
-		return "", err
-	}
-	s := string(b)
-	i := strings.LastIndex(s, ") ")
-	if i < 0 {
-		return "", errors.New("unexpected /proc stat format")
-	}
-	fields := strings.Fields(s[i+2:])
-	if len(fields) == 0 {
-		return "", errors.New("short /proc stat")
-	}
-	return fields[0], nil
-}
-
-// rpcPidfdAlive reports whether the process behind pidfd is still running: the poll event fires
-// on exit (including zombie), so a timeout means it has not exited.
-func rpcPidfdAlive(pidfd int, d time.Duration) bool {
-	fds := []unix.PollFd{{Fd: int32(pidfd), Events: unix.POLLIN}}
-	deadline := time.Now().Add(d)
-	for {
-		timeout := int(time.Until(deadline).Milliseconds())
-		if timeout < 0 {
-			timeout = 0
-		}
-		n, err := unix.Poll(fds, timeout)
-		if errors.Is(err, unix.EINTR) {
-			continue
-		}
-		if err != nil {
-			return false
-		}
-		return n == 0
-	}
-}
-
-// rpcKillOwnedPID sends SIGKILL only through a pidfd whose /proc start time still matches the
-// recorded one, so a recycled numeric pid is never signalled.
+// rpcKillOwnedPID kills the process recorded in pidfile through an rpcHandle, after checking that
+// its start time still matches, so a recycled numeric pid is never signalled.
 func rpcKillOwnedPID(pidfile string) {
 	b, err := os.ReadFile(pidfile)
 	if err != nil {
@@ -104,16 +46,16 @@ func rpcKillOwnedPID(pidfile string) {
 	if err != nil || pid <= 0 {
 		return
 	}
-	fd, err := unix.PidfdOpen(pid, 0)
+	h, err := openRPCHandle(pid)
 	if err != nil {
 		return
 	}
-	defer unix.Close(fd)
+	defer h.close()
 	st, err := rpcProcStartTime(pid)
 	if err != nil || st != fields[1] {
 		return
 	}
-	_ = unix.PidfdSendSignal(fd, unix.SIGKILL, nil, 0)
+	h.kill()
 }
 
 // waitRPCPIDDead accepts ESRCH or a zombie entry: a reparented grandchild may wait for init to
@@ -125,12 +67,7 @@ func waitRPCPIDDead(t *testing.T, pid int, d time.Duration) {
 		if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
 			return
 		}
-		if b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid)); err == nil {
-			s := string(b)
-			if i := strings.LastIndex(s, ") "); i >= 0 && i+2 < len(s) && s[i+2] == 'Z' {
-				return
-			}
-		} else if errors.Is(err, os.ErrNotExist) {
+		if dead, err := rpcProcDead(pid); err == nil && dead {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -184,29 +121,29 @@ func TestRPCNoSignalAfterReap(t *testing.T) {
 		t.Fatal(err)
 	}
 	decoyPID := decoy.Process.Pid
-	pidfd, err := unix.PidfdOpen(decoyPID, 0)
+	h, err := openRPCHandle(decoyPID)
 	if err != nil {
 		_ = decoy.Process.Kill()
 		_ = decoy.Wait()
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		unix.Close(pidfd)
+		h.close()
 		_ = decoy.Process.Kill()
 		_ = decoy.Wait()
 	})
 
 	// Pretend the reaped leader's pid was reused by the decoy's process group: signals after
-	// the reap must never target it. A pidfd poll sees exit even when the decoy is a zombie,
+	// the reap must never target it. The handle sees exit even when the decoy is a zombie,
 	// unlike kill(pid, 0).
 	p.cmd.Process.Pid = decoyPID
 	p.group.pid = decoyPID
 	p.kill()
-	if !rpcPidfdAlive(pidfd, 200*time.Millisecond) {
+	if !h.alive(200 * time.Millisecond) {
 		t.Fatal("post-reap kill signalled a reused pid: decoy exited")
 	}
-	if st, err := rpcProcState(decoyPID); err != nil || st == "Z" || st == "X" {
-		t.Fatalf("decoy is not live after post-reap kill: state %q, %v", st, err)
+	if dead, err := rpcProcDead(decoyPID); err != nil || dead {
+		t.Fatalf("decoy is not live after post-reap kill: dead %v, %v", dead, err)
 	}
 }
 
@@ -231,27 +168,27 @@ func TestRPCGroupKillFailurePropagates(t *testing.T) {
 			if err != nil {
 				t.Fatalf("start: %v", err)
 			}
-			pidfd := -1
+			var h *rpcHandle
 			t.Cleanup(func() {
 				// Even when a broken fallback leaves the sleeper alive, cleanup uses only the owned
-				// pidfd handle, never the numeric pid.
-				if pidfd >= 0 {
-					_ = unix.PidfdSendSignal(pidfd, unix.SIGKILL, nil, 0)
-					unix.Close(pidfd)
+				// handle, never the numeric pid.
+				if h != nil {
+					h.kill()
+					h.close()
 				} else {
 					_ = p.cmd.Process.Kill()
 				}
 				_ = p.Close()
 			})
-			pidfd, err = unix.PidfdOpen(p.cmd.Process.Pid, 0)
+			h, err = openRPCHandle(p.cmd.Process.Pid)
 			if err != nil {
-				t.Fatalf("open leader pidfd: %v", err)
+				t.Fatalf("open leader handle: %v", err)
 			}
 
 			// The sleeper ignores stdin EOF, so only the direct leader fallback can reap it promptly.
 			p.kill()
 			waitRPCDone(t, p, 2*time.Second)
-			if rpcPidfdAlive(pidfd, 100*time.Millisecond) {
+			if h.alive(100 * time.Millisecond) {
 				t.Fatal("leader is still running after Done reported it reaped")
 			}
 			if got := cleanups.Load(); got != 1 {

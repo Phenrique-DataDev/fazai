@@ -5,7 +5,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -55,26 +54,6 @@ func writeFakeHelpers(t *testing.T, self string, env map[string]string, helpers 
 // shellQuote single-quotes s for /bin/sh.
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
-// procStat returns the process's start time in clock ticks since boot (field 22 of
-// /proc/<pid>/stat) and whether it is a zombie. ok is false when the process is gone (or there is
-// no procfs, where a check then proves nothing; the process tests run on Linux and Windows).
-func procStat(pid int) (start string, zombie, ok bool) {
-	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return "", false, false
-	}
-	s := string(b)
-	i := strings.LastIndexByte(s, ')')
-	if i < 0 || i+2 >= len(s) {
-		return "", false, false
-	}
-	f := strings.Fields(s[i+2:]) // state is field 3, so starttime (22) is index 19
-	if len(f) < 20 {
-		return "", false, false
-	}
-	return f[19], f[0] == "Z" || f[0] == "X", true
-}
-
 // wantPrivateDir fails the test unless path is a real directory only its owner can use.
 func wantPrivateDir(t *testing.T, path string) {
 	t.Helper()
@@ -92,20 +71,4 @@ func wantPrivateDir(t *testing.T, path string) {
 func procAlive(pid int, start string) bool {
 	now, zombie, ok := procStat(pid)
 	return ok && !zombie && now == start
-}
-
-// desktopHelperFixture is what launch_app, open_url and the clipboard tools hand the injected
-// runner here: the desktop's own helper programs with exact argv.
-func desktopHelperFixture(*testing.T) m2DesktopHelpers {
-	return m2DesktopHelpers{
-		app:      "firefox.desktop",
-		launched: "Launched firefox.",
-		clipGet:  "wl-paste",
-		argv: [][]string{
-			{"gtk-launch", "firefox"},
-			{"xdg-open", "https://example.com/a?b=1"},
-			{"wl-copy", "--type", "text/plain;charset=utf-8"},
-			{"wl-paste", "--no-newline", "--type", "text"},
-		},
-	}
 }

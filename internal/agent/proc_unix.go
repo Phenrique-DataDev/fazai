@@ -37,18 +37,6 @@ func startProcGroup(cmd *exec.Cmd) (*procGroup, error) {
 	return &procGroup{pid: cmd.Process.Pid}, nil
 }
 
-// waitExit blocks until the leader has exited without reaping it, so its pid stays reserved
-// while stragglers of its group are signalled. Any error means that could not be established.
-func (g *procGroup) waitExit() error {
-	var info unix.Siginfo
-	for {
-		err := unix.Waitid(unix.P_PID, g.pid, &info, unix.WEXITED|unix.WNOWAIT, nil)
-		if err != unix.EINTR {
-			return err
-		}
-	}
-}
-
 // waitUnowned reports a waitExit failure after which the group may no longer be ours (ECHILD):
 // nothing, not even the leader, may be killed then.
 func (g *procGroup) waitUnowned(err error) bool { return errors.Is(err, unix.ECHILD) }
@@ -64,10 +52,6 @@ func (g *procGroup) abandon(cmd *exec.Cmd, werr error) {
 // release has nothing to free on POSIX: the group ends with its last process, and the
 // straggler kill before the reap already covers it, as it always has. Cleanup is never gated.
 func (g *procGroup) release() (drained bool, err error) { return true, nil }
-
-// kill SIGKILLs the whole process group. The caller guarantees the leader is still unreaped,
-// so the group id cannot name anyone else.
-func (g *procGroup) kill() error { return syscall.Kill(-g.pid, syscall.SIGKILL) }
 
 // groupGone reports a kill failure that only means the group has already ended.
 func groupGone(err error) bool { return errors.Is(err, syscall.ESRCH) }

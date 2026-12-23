@@ -29,6 +29,12 @@ install:
     download: { text: Download the .exe from Releases, link: https://github.com/nathabonfim59/fazai/releases }
     note: Early preview. You bind the talk key yourself.
     link: { text: Windows guide, link: /windows }
+  - name: macOS
+    command: |-
+      git clone https://github.com/nathabonfim59/fazai
+      cd fazai && scripts/macos/build.sh
+    note: Beta. Voice needs Apple silicon and macOS 15.
+    link: { text: macOS guide, link: /macos }
 steps:
   - title: Listens
     state: listening

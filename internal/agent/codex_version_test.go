@@ -24,7 +24,7 @@ func TestCodexVersionSupported(t *testing.T) {
 		{CodexMinimumVersion, true},
 		{"0.177.5", true},
 		{"0.178.0", true},
-		{"1.0.0", true},
+		{"1.0.0", CodexNewestVersion() == ""},
 		{"0.177.3", false},
 		{"0.167.1", false},
 		{"0.177.4-beta.1", false},

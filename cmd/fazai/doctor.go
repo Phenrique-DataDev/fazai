@@ -48,7 +48,7 @@ func runDoctor(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return doctor(ctx, os.Stdout, doctorChecker(settings, takeover.New()))
+	return doctor(ctx, os.Stdout, doctorChecker(platformSettings(settings), takeover.New()))
 }
 
 // doctorBrowserTimeout keeps the optional daemon query from dominating doctor's budget. The

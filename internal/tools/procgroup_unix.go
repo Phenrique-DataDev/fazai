@@ -26,7 +26,7 @@ import (
 //
 // The group is only ever signalled while the leader is still unreaped: its pid (the group id)
 // cannot be reused until Wait reaps it, so a signal can never reach an unrelated process. The
-// leader's exit is observed with waitid(WNOWAIT), which leaves it reapable, and a mutex orders
+// leader's exit is observed with waitExit, which leaves it reapable, and a mutex orders
 // the context watcher against the moment reaping begins.
 func runProcess(ctx context.Context, c Cmd) (CmdResult, error) {
 	// Resolve the program in the PATH of the environment it will run with, not the daemon's:
@@ -167,7 +167,7 @@ func waitOrLeave(ctx context.Context, cmd *exec.Cmd) (CmdResult, error) {
 // directly as a fallback so a stuck command cannot outlast its deadline. The caller holds the
 // lock that keeps the leader unreaped.
 func killGroup(cmd *exec.Cmd, pid int) error {
-	err := syscall.Kill(-pid, syscall.SIGKILL)
+	err := signalGroup(pid)
 	if err == nil || errors.Is(err, syscall.ESRCH) {
 		return nil
 	}
@@ -200,16 +200,4 @@ func lookPath(name string, env []string) (string, error) {
 		}
 	}
 	return "", exec.ErrNotFound
-}
-
-// waitExit blocks until the process has exited without reaping it, so its pid stays reserved
-// while stragglers of its group are signalled. Any error means that could not be established.
-func waitExit(pid int) error {
-	var info unix.Siginfo
-	for {
-		err := unix.Waitid(unix.P_PID, pid, &info, unix.WEXITED|unix.WNOWAIT, nil)
-		if err != unix.EINTR {
-			return err
-		}
-	}
 }

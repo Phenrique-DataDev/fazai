@@ -12,17 +12,6 @@ import (
 	"syscall"
 )
 
-func defaultDir(role dirRole) (string, error) {
-	if base := os.Getenv(role.xdgEnv); filepath.IsAbs(base) {
-		return filepath.Join(base, "fazai"), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("config: cannot resolve %s (set it or $HOME): %w", role.xdgEnv, err)
-	}
-	return filepath.Join(home, role.homeSuffix, "fazai"), nil
-}
-
 // readPrivateFile reads p without following symlinks and without ever blocking:
 // O_NOFOLLOW rejects a symlinked file outright, O_NONBLOCK keeps a FIFO open from
 // waiting on a writer, and the regular-file check plus the bounded reader keep races and

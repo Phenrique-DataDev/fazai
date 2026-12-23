@@ -615,6 +615,29 @@ func fakeCodexHandleMCPList(scenario string, params map[string]any) map[string]a
 	return map[string]any{"data": []any{entry}, "nextCursor": nil}
 }
 
+// fakeCodexOpenDatabases holds the databases a real Codex has open while it runs, which the macOS
+// launch looks for. The scenarios leave the state database out or add a log database.
+func fakeCodexOpenDatabases(scenario string) (closeAll func()) {
+	var names []string
+	if scenario != "nostate" {
+		names = append(names, "state_5.sqlite")
+	}
+	if scenario == "logsopen" {
+		names = append(names, "logs_2.sqlite")
+	}
+	var files []*os.File
+	for _, name := range names {
+		if f, err := os.Create(filepath.Join(os.Getenv("CODEX_HOME"), name)); err == nil {
+			files = append(files, f)
+		}
+	}
+	return func() {
+		for _, f := range files {
+			_ = f.Close()
+		}
+	}
+}
+
 func runFakeCodex(scenario string) {
 	if strings.HasPrefix(scenario, fakeCodexTurnScriptPrefix) {
 		runFakeCodexTurnScript(scenario)
@@ -628,6 +651,7 @@ func runFakeCodex(scenario string) {
 	if scenario == "exitstartup1" {
 		os.Exit(1)
 	}
+	defer fakeCodexOpenDatabases(scenario)()
 	in := bufio.NewReaderSize(os.Stdin, 1<<20)
 	for {
 		line, readErr := in.ReadBytes('\n')

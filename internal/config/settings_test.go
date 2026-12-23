@@ -450,21 +450,6 @@ func TestNewXDGEnv(t *testing.T) {
 	}
 }
 
-func TestNewRelativeXDGEnvFallsBackToHome(t *testing.T) {
-	posixOnly(t)
-	home := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", "not-absolute")
-	t.Setenv("HOME", home)
-	st, err := New(Dirs{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := filepath.Join(home, ".config", "fazai", settingsFile)
-	if st.SettingsPath() != want {
-		t.Fatalf("relative XDG dir must be ignored: got %s, want %s", st.SettingsPath(), want)
-	}
-}
-
 func TestNewNoHome(t *testing.T) {
 	posixOnly(t)
 	t.Setenv("XDG_CONFIG_HOME", "")

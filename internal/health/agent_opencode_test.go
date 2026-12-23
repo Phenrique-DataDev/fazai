@@ -419,7 +419,7 @@ func TestOpenCodeSourceDBErrorsAndRelativePath(t *testing.T) {
 		}}
 		o := OpenCodeOptions{
 			LookPath: func(string) (string, error) { return filepath.Join("relbin", "opencode"), nil },
-			Env:      []string{"PATH=/usr/bin:/bin", "HOME=/x", "XDG_DATA_HOME=reldata"},
+			Env:      []string{"PATH=/usr/bin:/bin", "HOME=" + dir, "XDG_DATA_HOME=reldata"},
 			Exec:     fake.run,
 		}
 		r := checkOpenCode(context.Background(), o)

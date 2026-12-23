@@ -13,3 +13,6 @@ const a11yGapHint = "The elements come from UI Automation. Some apps expose few 
 // names the shell the tools layer really uses (internal/tools shellArgv: the system cmd.exe with
 // /d /s /c, one line only) so the model does not write POSIX sh or PowerShell syntax.
 const runCommandShellHint = " On Windows it runs as a single line through cmd.exe /d /s /c, so write cmd.exe syntax, not POSIX shell syntax; for PowerShell, give the powershell -NoProfile -Command invocation explicitly."
+
+// keysHint has nothing to add: press_keys names the keys as this keyboard does.
+const keysHint = ""

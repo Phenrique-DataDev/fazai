@@ -205,6 +205,7 @@ func (v *displayView) drawMarks(o *overlay, d *drawState) error {
 		return nil
 	}
 	v.drawn, v.valid = list, true
+	list = v.d.inPixels(list)
 	box, labels, err := v.prepareMarks(o, list)
 	if err == nil && !box.empty() {
 		clear(v.marks.c.pix)
@@ -252,6 +253,11 @@ func (v *displayView) drawRings(o *overlay, d *drawState, now time.Time) (int, e
 		v.buf = make([]scene.Ring, 0, 2*n)
 	}
 	v.buf = d.model.Rings(v.d.Out.Name, now, v.buf[:0])
+	if per := v.d.perUnit(); per != 1 {
+		for i := range v.buf {
+			v.buf[i].X, v.buf[i].Y = v.buf[i].X*per, v.buf[i].Y*per
+		}
+	}
 	box := ringsBox(v.buf, v.d.Dev.w(), v.d.Dev.h(), v.d.Sc)
 	if len(v.buf) == 0 || box.empty() {
 		return len(v.buf), v.rings.hide()
@@ -262,6 +268,38 @@ func (v *displayView) drawRings(o *overlay, d *drawState, now time.Time) (int, e
 	clear(v.rings.c.pix)
 	paintRings(&v.rings.c, box.x0, box.y0, v.buf, v.d.Sc)
 	return len(v.buf), v.rings.present(o, v.d.Dev.x0+box.x0, v.d.Dev.y0+box.y0)
+}
+
+// perUnit is d's device pixels in one unit of the desktop's layout.
+func (d display) perUnit() float64 {
+	if d.Per > 0 {
+		return d.Per
+	}
+	return 1
+}
+
+// inPixels is list, which the scene lays out in the desktop's units, in d's device pixels. Where
+// they are the same it is list itself, which is shared and never changed.
+func (d display) inPixels(list *scene.DrawList) *scene.DrawList {
+	per := d.perUnit()
+	if list == nil || per == 1 {
+		return list
+	}
+	point := func(p desktop.Point) desktop.Point { return desktop.Point{X: p.X * per, Y: p.Y * per} }
+	rect := func(r desktop.Rect) desktop.Rect {
+		return desktop.Rect{X: r.X * per, Y: r.Y * per, W: r.W * per, H: r.H * per}
+	}
+	out := *list
+	out.Items, out.Holes = slices.Clone(list.Items), slices.Clone(list.Holes)
+	for i := range out.Items {
+		it := &out.Items[i]
+		it.Rect, it.From, it.To = rect(it.Rect), point(it.From), point(it.To)
+		it.HeadL, it.HeadR = point(it.HeadL), point(it.HeadR)
+	}
+	for i := range out.Holes {
+		out.Holes[i] = rect(out.Holes[i])
+	}
+	return &out
 }
 
 func hasLabels(list *scene.DrawList) bool {

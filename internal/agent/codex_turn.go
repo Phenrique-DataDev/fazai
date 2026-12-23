@@ -23,6 +23,7 @@ const (
 	codexMaxTurnItems   = 1024
 	codexMaxSeenTurnIDs = 1024
 
+	codexLogsBlockedWarning          = "Codex couldn't save diagnostic logs to its local database. Run `codex doctor` for diagnostics."
 	codexCodeModeHostDisabledWarning = "Code Mode is unavailable because code-mode host is disabled. Code mode will fail closed; enable `features.code_mode_host` and install `codex-code-mode-host`."
 )
 
@@ -834,6 +835,10 @@ func decodeCodexStrictObject(params json.RawMessage) (map[string]json.RawMessage
 // turn/start response. The warning text itself is server-controlled, so only the exact upstream
 // literal is accepted; every byte of params is then discarded.
 func (r *codexTurnRun) handleWarning(params json.RawMessage) error {
+	// Codex sends this one once, at any time: between turns, too.
+	if r.session.logsBlocked && isCodexLogsBlockedWarning(params) {
+		return nil
+	}
 	fields, ok := decodeCodexStrictObject(params)
 	if !ok {
 		return r.failUnexpected("warning notification was malformed")
@@ -863,6 +868,21 @@ func (r *codexTurnRun) handleWarning(params json.RawMessage) error {
 		return r.failUnexpected("warning arrived after the terminal turn")
 	}
 	return nil
+}
+
+// isCodexLogsBlockedWarning recognizes the warning Codex sends when it first fails to write its log
+// database, which is what blockCodexLogs is for.
+func isCodexLogsBlockedWarning(params json.RawMessage) bool {
+	fields, ok := decodeCodexStrictObject(params)
+	if !ok {
+		return false
+	}
+	_, scoped, ok := rawNullableString(fields["threadId"])
+	if !ok || scoped {
+		return false
+	}
+	message, present, ok := rawNullableString(fields["message"])
+	return ok && present && message == codexLogsBlockedWarning
 }
 
 // handleTurnModerationMetadata correlates and discards moderation metadata. The schema allows

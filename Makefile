@@ -2,8 +2,10 @@ GO ?= go
 # One set of build flags for every target: -trimpath is part of Go's cache key, so vet, test and
 # build share the cached gotk4 objects instead of compiling them twice (issue #1).
 export GOFLAGS += -trimpath
+# The oldest macOS fazai supports, as in scripts/macos/build.sh. Other systems ignore it.
+export MACOSX_DEPLOYMENT_TARGET ?= 14.0
 PKGS := ./...
-RACE_PKGS := ./internal/core/... ./internal/ipc/... ./internal/takeover/... ./internal/orchestrator/... ./internal/agent/... ./internal/hexapi/... ./internal/tools/... ./internal/mcp/... ./internal/desktop/atspi/... ./internal/health/... ./internal/desktop/wayland/... ./internal/browser/...
+RACE_PKGS := ./internal/core/... ./internal/ipc/... ./internal/takeover/... ./internal/orchestrator/... ./internal/agent/... ./internal/hexapi/... ./internal/tools/... ./internal/mcp/... ./internal/desktop/atspi/... ./internal/desktop/ax/... ./internal/desktop/macos/... ./internal/health/... ./internal/desktop/wayland/... ./internal/browser/...
 
 .PHONY: check fmt vet cross test race build run-demo js
 
@@ -15,10 +17,11 @@ fmt:
 vet:
 	$(GO) vet $(PKGS)
 
-# The Windows port shares most packages with Linux, so a change here must still compile there.
-# Pure Go (no cgo): it needs no Windows toolchain, and it keeps the exported GOFLAGS above.
+# Windows and macOS share most packages with Linux, so a change here must still compile there.
+# Pure Go (no cgo): it needs neither toolchain, and it keeps the exported GOFLAGS above.
 cross:
 	GOOS=windows CGO_ENABLED=0 $(GO) vet $(PKGS)
+	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 $(GO) vet $(PKGS)
 
 test:
 	$(GO) test -count=1 $(PKGS)

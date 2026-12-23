@@ -6,9 +6,9 @@ Without the extension, or while it is not connected, the browser tools answer â€
 
 ## What you need
 
-- A Chromium-based browser on Linux: Chrome, Chromium, Helium or Brave.
+- A Chromium-based browser on Linux or macOS: Chrome, Chromium, Helium or Brave. [fazai on Windows](./windows.md#browser-extension) lists the browsers there.
 - fazai installed, with the `fazai` daemon available.
-- The extension files, either from the installed package at `/usr/share/fazai/extension` or from `extension/` in a source checkout.
+- The extension files, either from the installed package at `/usr/share/fazai/extension`, from the [macOS app](./macos.md#browser-extension) or from `extension/` in a source checkout.
 
 The runtime files are exactly `manifest.json`, `worker.js`, `worker-transport.js`, `commands.js`, `snapshot.js` and `content.js`. There is no build step.
 
@@ -26,7 +26,7 @@ This writes per-user files under your config directory. It needs no root, does n
 fazai browser install --browser helium
 ```
 
-The command prints each manifest path it wrote, including paths written before a later browser fails. Paths below use `~/.config`; when `$XDG_CONFIG_HOME` is set, that directory is used instead.
+The command prints each manifest path it wrote, including paths written before a later browser fails. On Linux the paths use `~/.config`; when `$XDG_CONFIG_HOME` is set, that directory is used instead.
 
 | browser | `--browser` | host manifest |
 |---|---|---|
@@ -35,7 +35,18 @@ The command prints each manifest path it wrote, including paths written before a
 | Helium | `helium` | `~/.config/net.imput.helium/NativeMessagingHosts/com.fazai.browser.json` |
 | Brave | `brave` | `~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.fazai.browser.json` |
 
-It also writes the wrapper `~/.config/fazai/browser-host`. The manifests point to that wrapper, which runs the resolved absolute path of the `fazai` binary with `browser-host` and forwards the browser's arguments. Re-running the command is safe: it replaces the files atomically. If you move or reinstall `fazai`, run `fazai browser install` again so the wrapper points at the new path.
+On macOS they are in `~/Library/Application Support`, whatever `$XDG_CONFIG_HOME` says.
+
+| browser | `--browser` | host manifest in `~/Library/Application Support` |
+|---|---|---|
+| Chrome | `chrome` | `Google/Chrome/NativeMessagingHosts/com.fazai.browser.json` |
+| Chromium | `chromium` | `Chromium/NativeMessagingHosts/com.fazai.browser.json` |
+| Helium | `helium` | `net.imput.helium/NativeMessagingHosts/com.fazai.browser.json` |
+| Brave | `brave` | `Google/Chrome/NativeMessagingHosts/com.fazai.browser.json`, since Brave looks in Chrome's folder |
+
+These macOS locations come from the browsers' documentation and source, and haven't been tried with each browser yet.
+
+It also writes the wrapper `~/.config/fazai/browser-host`, or `~/Library/Application Support/fazai/browser-host` on macOS. The manifests point to that wrapper, which runs the resolved absolute path of the `fazai` binary with `browser-host` and forwards the browser's arguments. Re-running the command is safe: it replaces the files atomically. If you move or reinstall `fazai`, run `fazai browser install` again so the wrapper points at the new path.
 
 If you start Chrome or Chromium with a custom `--user-data-dir`, it may look for native messaging hosts under that profile directory instead of the per-user config directory above. In that case, copy the installed `com.fazai.browser.json` manifest into `<user-data-dir>/NativeMessagingHosts/` and keep its `path` pointing at the installed absolute wrapper path. fazai never edits a browser profile; copy the manifest yourself.
 
@@ -46,6 +57,7 @@ Each host manifest uses the name `com.fazai.browser`, type `stdio`, the wrapper 
 Load the extension folder as an unpacked extension:
 
 - installed package: `/usr/share/fazai/extension`
+- macOS app: a copy of `Fazai.app/Contents/Resources/extension`, as shown in [fazai on macOS](./macos.md#browser-extension)
 - source checkout: `extension/` inside the repository
 
 Test files (`*.test.js`) sit next to the runtime files in a checkout, are ignored by the browser and are not installed by the package.
@@ -56,7 +68,7 @@ Open the extensions page (`chrome://extensions` in Chrome, Chromium and Helium; 
 
 ### 3. Start and check the connection
 
-Start fazai (`fazai` or `systemctl --user start fazai`) and browse normally. The extension's service worker starts the native host, which connects to the running daemon over its local socket (`$XDG_RUNTIME_DIR/fazai/fazai.sock`, or `FAZAI_SOCKET`). Neither the daemon nor the extension installer starts a browser.
+Start fazai (`fazai` or `systemctl --user start fazai`, or the app on macOS) and browse normally. The extension's service worker starts the native host, which connects to the running daemon over its local socket (`$XDG_RUNTIME_DIR/fazai/fazai.sock`, `~/Library/Application Support/fazai/run/fazai.sock` on macOS, or `FAZAI_SOCKET`). Neither the daemon nor the extension installer starts a browser.
 
 The daemon reports the connection in its optional setup health: `fazai ctl status` shows it in `health.Browser` in its JSON output (and the Setup page shows the same checks). It is empty while an extension is connected and otherwise gives the reason, such as `Browser extension is not connected`. The check never starts a browser. When you ask fazai something in a web page, its prompt reflects whether the extension is connected; disconnected browser calls fail immediately without doing anything.
 
@@ -113,4 +125,14 @@ rm -f ~/.config/google-chrome/NativeMessagingHosts/com.fazai.browser.json \
       ~/.config/fazai/browser-host
 ```
 
-When `$XDG_CONFIG_HOME` is set, use that directory instead of `~/.config`. If you installed for one browser only, remove only its manifest. Remove only `browser-host` from `~/.config/fazai`: that folder also holds `settings.json`. Empty `NativeMessagingHosts` folders can be left or removed.
+On macOS:
+
+```bash
+cd ~/Library/"Application Support" &&
+rm -f Google/Chrome/NativeMessagingHosts/com.fazai.browser.json \
+      Chromium/NativeMessagingHosts/com.fazai.browser.json \
+      net.imput.helium/NativeMessagingHosts/com.fazai.browser.json \
+      fazai/browser-host
+```
+
+On Linux, when `$XDG_CONFIG_HOME` is set, use that directory instead of `~/.config`. If you installed for one browser only, remove only its manifest. Remove only `browser-host` from the `fazai` folder, which also holds `settings.json`. Empty `NativeMessagingHosts` folders can be left or removed.

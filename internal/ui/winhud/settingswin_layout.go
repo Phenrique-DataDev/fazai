@@ -37,6 +37,11 @@ type settingsLayout struct {
 // layoutSettings places every control that hidden does not report, in a client area w wide.
 // line is the height of one line of text and item of one list row, both in device pixels.
 func layoutSettings(w int, sc scale, line, item int, hidden func(ctlID) bool, m textMeasure) settingsLayout {
+	return layoutForm(settingsControls(), w, sc, line, item, hidden, m)
+}
+
+// layoutForm is layoutSettings for any controls that have the settings' header.
+func layoutForm(specs []ctlSpec, w int, sc scale, line, item int, hidden func(ctlID) bool, m textMeasure) settingsLayout {
 	l := settingsLayout{rects: map[ctlID]pxRect{}}
 	margin, gap := sc.dev(setMargin), sc.dev(setGap)
 	inner := max(1, w-2*margin)
@@ -87,7 +92,6 @@ func layoutSettings(w int, sc scale, line, item int, hidden func(ctlID) bool, m 
 	l.top = y
 
 	by := 0
-	specs := settingsControls()
 	for i := 0; i < len(specs); i++ {
 		s := specs[i]
 		if s.id.header() || hidden(s.id) {

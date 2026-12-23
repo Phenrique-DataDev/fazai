@@ -26,7 +26,7 @@ var userBinDirs = []string{
 	".local/share/mise/shims", // mise
 }
 
-// LookPath finds a bare command name like exec.LookPath, then in the per-user install folders
+// LookPath finds a bare command name like exec.LookPath, then in the install folders
 // above when PATH doesn't have it. The result is absolute. Names with a slash are not looked up.
 func LookPath(name string) (string, error) {
 	p, err := exec.LookPath(name)
@@ -40,13 +40,21 @@ func LookPath(name string) (string, error) {
 	if herr != nil || !filepath.IsAbs(home) {
 		return "", err
 	}
+	var also []string
 	for _, d := range userBinDirs {
 		// exec.LookPath with a path checks that it is a regular, executable file.
 		if p, perr := exec.LookPath(filepath.Join(home, d, name)); perr == nil {
 			return p, nil
 		}
+		also = append(also, "~/"+d)
 	}
-	return "", fmt.Errorf("%w (also looked in ~/%s)", err, strings.Join(userBinDirs, ", ~/"))
+	for _, d := range systemBinDirs {
+		if p, perr := exec.LookPath(filepath.Join(d, name)); perr == nil {
+			return p, nil
+		}
+		also = append(also, d)
+	}
+	return "", fmt.Errorf("%w (also looked in %s)", err, strings.Join(also, ", "))
 }
 
 func lookPath(name string) (string, error) { return LookPath(name) }

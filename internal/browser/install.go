@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -17,18 +18,10 @@ type installBrowser struct {
 	dir  string
 }
 
-// installBrowserDirs names each supported browser's configuration directory below the
-// XDG config root. The order is the order Install reports and writes for "all".
-var installBrowserDirs = []installBrowser{
-	{"chrome", "google-chrome"},
-	{"chromium", "chromium"},
-	{"helium", "net.imput.helium"},
-	{"brave", filepath.Join("BraveSoftware", "Brave-Browser")},
-}
-
 // Install writes fazai's per-user native messaging host wrapper and manifest for browser
-// ("chrome", "chromium", "helium", "brave" or "all") below configDir, the XDG config root.
-// An empty configDir uses XDG_CONFIG_HOME, falling back to ~/.config as the XDG spec requires.
+// ("chrome", "chromium", "helium", "brave" or "all") below configDir, the
+// folder browsers keep their profiles in. An empty configDir uses the platform's own: the XDG config
+// root on Linux, ~/Library/Application Support on macOS.
 // executable must be an absolute path to an executable regular file; symlinks are resolved so
 // the wrapper does not depend on a later-moving link. Install returns the manifest paths in
 // browser order. Each file is replaced atomically, so repeating an install converges to the
@@ -60,6 +53,9 @@ func Install(configDir, executable, browser string) ([]string, error) {
 	for _, b := range browsers {
 		dir := filepath.Join(root, b.dir, "NativeMessagingHosts")
 		path := filepath.Join(dir, HostName+".json")
+		if slices.Contains(installed, path) {
+			continue // two browsers read the same folder
+		}
 		if err := writeInstallFile(path, manifest, 0o600); err != nil {
 			return installed, err
 		}
@@ -75,17 +71,7 @@ func installConfigRoot(configDir string) (string, error) {
 		}
 		return filepath.Clean(configDir), nil
 	}
-	if xdg := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(xdg) {
-		return filepath.Clean(xdg), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("browser install: cannot resolve the config directory (set XDG_CONFIG_HOME or HOME): %w", err)
-	}
-	if !filepath.IsAbs(home) {
-		return "", fmt.Errorf("browser install: home directory %q is not absolute; set XDG_CONFIG_HOME or HOME to an absolute path", home)
-	}
-	return filepath.Join(home, ".config"), nil
+	return defaultConfigRoot()
 }
 
 func resolveInstallExecutable(path string) (string, error) {

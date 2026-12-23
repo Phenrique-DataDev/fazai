@@ -38,7 +38,11 @@ func (o *overlay) flushed() <-chan error {
 			res <- err
 			return
 		}
-		res <- o.d.Platform.flush()
+		if c, ok := o.d.Platform.(screenConfirmer); ok {
+			res <- c.confirm()
+		} else {
+			res <- o.d.Platform.flush()
+		}
 		// Only a wake: the settle after it reads the channel.
 		if err := o.d.Post(func() {}); err != nil {
 			slog.Debug("winhud: wake for a presented page", "err", err)

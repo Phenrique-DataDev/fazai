@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -27,6 +28,14 @@ func dispatchFailureOptions(kind core.AgentKind, executable string) agent.Option
 
 func TestStartAgentDispatchPassesSelectionOptionsToConstructor(t *testing.T) {
 	for _, kind := range []core.AgentKind{core.AgentClaude, core.AgentCodex, core.AgentOpenCode} {
+		if refused := agent.OpenCodeUnsupported(); refused != nil && kind == core.AgentOpenCode {
+			// Refused before any option is looked at: macOS.
+			sess, err := StartAgent(context.Background(), dispatchFailureOptions(kind, "/missing"))
+			if sess != nil || !errors.Is(err, refused) {
+				t.Errorf("StartAgent = %v, %v; want %v", sess, err, refused)
+			}
+			continue
+		}
 		t.Run(string(kind)+"/model", func(t *testing.T) {
 			executable := filepath.Join(t.TempDir(), "missing-model-"+string(kind))
 			opts := dispatchFailureOptions(kind, executable)

@@ -45,6 +45,13 @@ type overlayPlatform interface {
 	flush() error
 }
 
+// screenConfirmer is an overlayPlatform that can also tell whether what should be on screen is.
+// Without it a flush is all there is to know.
+type screenConfirmer interface {
+	// confirm is flush, and fails too when a surface meant to be on screen is not.
+	confirm() error
+}
+
 // errSurfaceGone reports use of a surface after unregister or close.
 var errSurfaceGone = errors.New("winhud: surface is not registered")
 

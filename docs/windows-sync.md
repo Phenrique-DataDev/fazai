@@ -1,14 +1,17 @@
 # Keeping Linux and Windows in step
 
 The Windows port lives beside the Linux code, not in a fork of it: most packages are shared, and
-each platform adds only its own files. This page is the routine for changes going either way.
+each platform adds only its own files. macOS follows the same split, and [fazai on macOS](./macos.md)
+says what is still untested there. This page is the routine for changes going either way.
 
 ## How the code is split
 
 | Kind | How to recognise it | Who it affects |
 |---|---|---|
-| Shared | no build constraint | both platforms; tests run on both |
-| Linux only | `//go:build !windows` (often in a `_unix.go` file), `_linux.go`, cgo (GTK, layer shell), or a Linux-only package such as `wl/wire`, `desktop/wayland`, `desktop/niri`, `desktop/atspi` | Linux |
+| Shared | no build constraint | every platform; tests run on all of them |
+| Unix | `//go:build !windows`, often in a `_unix.go` file | Linux and macOS |
+| Linux only | `//go:build linux`, `_linux.go`, cgo (GTK, layer shell), or a Linux-only package such as `wl/wire`, `desktop/wayland`, `desktop/niri`, `desktop/atspi` | Linux |
+| macOS only | `_darwin.go`, and the package `macsys` | macOS |
 | Windows only | `//go:build windows` or `_windows.go`, such as the native files of `ui/winhud` | Windows |
 
 `ui/winhud` mixes both kinds: its scene and raster files are portable and tested on both
@@ -20,11 +23,14 @@ counterpart, `sync-upstream.ps1` names it as a hint (its `$counterparts` table):
 
 ## Guards that run on every change
 
-- `make check` includes `cross`: `GOOS=windows CGO_ENABLED=0 go vet ./...`. A Linux contributor
-  who changes a shared signature finds out on their own machine that Windows no longer compiles,
-  without a Windows toolchain. It only compiles and vets: no Windows test runs there.
+- `make check` includes `cross`: `CGO_ENABLED=0 go vet ./...` for `GOOS=windows` and for
+  `GOOS=darwin`. A Linux contributor who changes a shared signature finds out on their own machine
+  that Windows or macOS no longer compiles, without either toolchain. It only compiles and vets:
+  no Windows or macOS test runs there.
 - CI has a `windows` job (`windows-latest`, `CGO_ENABLED=0`). It runs the script tests, gofmt, `go vet`, `go test`, and a
   release build that must not embed local paths (`scripts/windows/build.ps1 -Check`).
+- CI has a `macos` job on Apple silicon and on Intel: `go vet`, `go test`, the race detector on the
+  packages with macOS code of their own, `scripts/macos/build.sh`, and the headless demo.
 - The Linux job is unchanged: `make check` in the Arch container.
 
 ## Linux → Windows: bringing upstream in

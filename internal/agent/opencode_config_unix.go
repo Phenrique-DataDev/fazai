@@ -10,17 +10,6 @@ import (
 	"syscall"
 )
 
-// openCodeSessionPrivateDir creates the session root on the user's verified runtime tmpfs. There
-// is deliberately no /dev/shm fallback: the copied login database must live under
-// XDG_RUNTIME_DIR, which only this user can reach.
-func openCodeSessionPrivateDir(baseEnv []string) (*privateDir, error) {
-	runtimeRoot := envValue(baseEnv, "XDG_RUNTIME_DIR")
-	if runtimeRoot == "" {
-		return nil, fmt.Errorf("agent: OpenCode sessions require XDG_RUNTIME_DIR on a verified tmpfs")
-	}
-	return newPrivateDirIn([]string{runtimeRoot}, openCodeSessionMemoryPrefix)
-}
-
 // openCodeSessionCleanup removes the tree while the flock is still held, then releases it: a
 // stale cleaner can never see this root unlocked while it still has contents.
 func openCodeSessionCleanup(priv *privateDir, releaseLock func() error) func() error {

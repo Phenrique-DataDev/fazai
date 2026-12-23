@@ -20,7 +20,8 @@ const (
 // crashed session: on Linux from the caller's verified XDG_RUNTIME_DIR memory filesystem, on
 // Windows from LOCALAPPDATA\fazai\private. A root is removed only when it is a verified private
 // directory holding a valid session marker that no live session holds locked. Malformed, live,
-// unsafe or foreign candidates are left untouched.
+// unsafe or foreign candidates are left untouched. On macOS, where OpenCode is refused, it clears
+// every private tree a crash left on disk, Codex's included.
 func CleanupStaleOpenCodeDirs(baseEnv []string) error {
 	return cleanStaleOpenCodeDirs(baseEnv)
 }

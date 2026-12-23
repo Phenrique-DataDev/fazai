@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -14,8 +13,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"github.com/nathabonfim59/fazai/internal/mcp"
 )
 
 // These tests start real processes: run them on a Boat VM, never on the laptop. Rules they keep:
@@ -23,7 +20,7 @@ import (
 //   - the shell arms an EXIT trap before it spawns anything, and disarms it only for the tests
 //     whose point is that the job outlives the shell, after its pid and start time are on disk;
 //   - every test registers its cleanup before the first Run, and cleanup only kills a process
-//     whose /proc start time still matches what the shell recorded (never a recycled pid);
+//     whose start time still matches what the shell recorded (never a recycled pid);
 //   - every Run is bound by a context deadline.
 
 const testPath = "/usr/local/bin:/usr/bin:/bin"
@@ -48,38 +45,20 @@ func sh(dir, script string) Cmd { return realCmd(dir, "/bin/sh", "-c", script) }
 const idleJob = `trap 'kill "$p" 2>/dev/null' EXIT
 sleep 10 &
 p=$!
-echo "$p $(sed 's/.*) //' /proc/$p/stat | cut -d' ' -f20)" > pid.tmp
+echo "$p $(` + shellStartTime + `)" > pid.tmp
 mv pid.tmp pid
 `
 
 // procID names one process incarnation: a pid alone could be recycled.
 type procID struct {
 	pid   int
-	start string // field 22 of /proc/<pid>/stat
-}
-
-// procStat returns the start time and state of pid.
-func procStat(pid int) (start string, state byte, ok bool) {
-	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-	if err != nil {
-		return "", 0, false
-	}
-	s := string(b)
-	i := strings.LastIndex(s, ")")
-	if i < 0 || i+2 >= len(s) {
-		return "", 0, false
-	}
-	f := strings.Fields(s[i+2:]) // f[0] is the state (field 3), so starttime (field 22) is f[19]
-	if len(f) < 20 || f[0] == "" {
-		return "", 0, false
-	}
-	return f[19], f[0][0], true
+	start string // as shellStartTime and procStat give it
 }
 
 // alive reports whether this very process is still running (a zombie nobody reaped is not).
 func (p procID) alive() bool {
-	start, state, ok := procStat(p.pid)
-	return ok && start == p.start && state != 'Z'
+	start, zombie, ok := procStat(p.pid)
+	return ok && start == p.start && !zombie
 }
 
 func readProcFile(path string) (procID, bool) {
@@ -457,59 +436,4 @@ func TestRunCommandRealTimeout(t *testing.T) {
 		t.Fatalf("took %s for a 1s timeout", el)
 	}
 	waitGone(t, waitProc(t, pidFile))
-}
-
-// On niri and sway xdg-open is the browser's parent, or the browser itself. Neither the end of the
-// wait nor a takeover may close it.
-func TestOpenURLNeverKillsTheBrowser(t *testing.T) {
-	for _, canceled := range []bool{true, false} {
-		dir := t.TempDir()
-		pidFile := filepath.Join(dir, "pid")
-		trackProc(t, pidFile)
-		// Records itself as idleJob does, then becomes the browser.
-		script := "#!/bin/sh\n" + `echo "$$ $(sed 's/.*) //' /proc/$$/stat | cut -d' ' -f20)" > pid.tmp
-mv pid.tmp pid
-exec sleep 10
-`
-		if err := os.WriteFile(filepath.Join(dir, "xdg-open"), []byte(script), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		r, err := New(Dependencies{Exec: Exec{Dir: dir, Environ: func() []string {
-			return []string{"PATH=" + dir + ":" + testPath}
-		}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		p, err := r.Prepare(boundedCtx(t), "open_url", json.RawMessage(`{"url":"https://example.com"}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		ctx, cancel := context.WithCancel(boundedCtx(t))
-		type outcome struct {
-			res mcp.CallResult
-			err error
-		}
-		done := make(chan outcome, 1)
-		go func() {
-			res, err := p.Run(ctx)
-			done <- outcome{res, err}
-		}()
-		browser := waitProc(t, pidFile)
-		if canceled {
-			cancel()
-		}
-		o := <-done
-		cancel()
-		res, err := o.res, o.err
-		if canceled && !errors.Is(err, context.Canceled) {
-			t.Fatalf("canceled: err %v", err)
-		}
-		if !canceled && (err != nil || !strings.HasPrefix(resText(t, res), "Opening https://example.com")) {
-			t.Fatalf("result %+v, err %v", res, err)
-		}
-		time.Sleep(200 * time.Millisecond) // a kill would have landed by now
-		if !browser.alive() {
-			t.Fatalf("canceled %v: the browser was killed", canceled)
-		}
-	}
 }

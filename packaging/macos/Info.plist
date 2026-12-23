@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.nathabonfim59.fazai</string>
+	<key>CFBundleName</key>
+	<string>Fazai</string>
+	<key>CFBundleDisplayName</key>
+	<string>Fazai</string>
+	<key>CFBundleExecutable</key>
+	<string>fazai</string>
+	<key>CFBundleIconFile</key>
+	<string>fazai</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<!-- build.sh puts the numbers of the latest tag here. -->
+	<key>CFBundleShortVersionString</key>
+	<string>0.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.0.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<!-- A menu bar app: no Dock icon and no main menu. -->
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<!-- macOS has no usage text for Screen Recording, Accessibility or Input Monitoring. These are for
+	     commands the user approved: macOS asks in fazai's name when one reaches into such a folder. The
+	     microphone is left out on purpose: Hex records, fazai never does. -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>A command you approved in fazai uses files on your desktop.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>A command you approved in fazai uses files in your Documents folder.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>A command you approved in fazai uses files in your Downloads folder.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>A command you approved in fazai uses files on a removable disk.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>A command you approved in fazai uses files on a network disk.</string>
+</dict>
+</plist>

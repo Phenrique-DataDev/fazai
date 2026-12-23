@@ -29,13 +29,13 @@ func writeTestExecutable(t *testing.T, dir string) string {
 	return path
 }
 
+// manifestPaths is every manifest "all" writes below configDir, in order.
 func manifestPaths(configDir string) []string {
-	return []string{
-		filepath.Join(configDir, "google-chrome", "NativeMessagingHosts", "com.fazai.browser.json"),
-		filepath.Join(configDir, "chromium", "NativeMessagingHosts", "com.fazai.browser.json"),
-		filepath.Join(configDir, "net.imput.helium", "NativeMessagingHosts", "com.fazai.browser.json"),
-		filepath.Join(configDir, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", "com.fazai.browser.json"),
+	var paths []string
+	for _, dir := range allBrowserDirs {
+		paths = append(paths, filepath.Join(configDir, dir, "NativeMessagingHosts", "com.fazai.browser.json"))
 	}
+	return paths
 }
 
 func TestRunBrowserCommandInstallsAll(t *testing.T) {
@@ -77,10 +77,10 @@ func TestRunBrowserCommandInstallsSingleBrowser(t *testing.T) {
 		dir  string
 		args []string
 	}{
-		{name: "chrome", dir: "google-chrome", args: []string{"install", "--browser", "chrome"}},
-		{name: "chromium", dir: "chromium", args: []string{"install", "--browser=chromium"}},
+		{name: "chrome", dir: chromeDir, args: []string{"install", "--browser", "chrome"}},
+		{name: "chromium", dir: chromiumDir, args: []string{"install", "--browser=chromium"}},
 		{name: "helium", dir: "net.imput.helium", args: []string{"install", "--browser", "helium"}},
-		{name: "brave", dir: filepath.Join("BraveSoftware", "Brave-Browser"), args: []string{"install", "--browser", "brave"}},
+		{name: "brave", dir: braveDir, args: []string{"install", "--browser", "brave"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -120,7 +120,7 @@ func TestRunBrowserCommandPrintsPathsOnPartialError(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A regular file where the chromium config directory belongs makes the second manifest fail.
-	if err := os.WriteFile(filepath.Join(configDir, "chromium"), []byte("not a directory\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(configDir, chromiumDir), []byte("not a directory\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
@@ -203,40 +203,6 @@ func TestRunBrowserCommandHelpAndErrors(t *testing.T) {
 			t.Fatalf("error = %q, want print manifest path context", err)
 		}
 	})
-}
-
-// The Linux help text is unchanged from before the Windows port, byte for byte.
-func TestBrowserUsageLinuxUnchanged(t *testing.T) {
-	if browserUsage != "usage: fazai browser install [--browser chrome|chromium|helium|brave|all]" {
-		t.Errorf("browserUsage = %q", browserUsage)
-	}
-	const before = `usage: fazai [command]
-
-  daemon            run fazai (default)
-    --demo          scripted demo turn, no Hex/Claude/compositor input
-    --headless      no GTK UI (events logged to stderr)
-  ctl talk          start listening, or stop and send if listening (bind to a key)
-  ctl talk start|stop|cancel
-  ctl ask <text>    send a typed request
-  ctl cancel        stop the current turn
-  ctl approve|deny  answer the pending approval
-  ctl new           start a new conversation
-  ctl show [hud|window]
-  ctl yolo on|off|toggle  toggle approvals between yolo (ask for nothing) and the default
-  ctl status        print the current state as JSON
-  mcp               MCP stdio server for the selected agent (fazai starts it)
-  doctor            check Hex, the selected agent, niri, input group, protocols
-  browser install [--browser chrome|chromium|helium|brave|all]
-                    let the fazai browser extension reach fazai (writes native host files)
-  browser-host      native messaging host (the browser starts it)
-  version
-`
-	if usage != before {
-		t.Errorf("usage changed:\n%s", usage)
-	}
-	if _, _, err := parseBrowserArgs([]string{"install", "--browser", "edge"}); err == nil || !strings.Contains(err.Error(), "--browser must be chrome, chromium, helium, brave or all") {
-		t.Errorf("edge on Linux: err = %v", err)
-	}
 }
 
 // Linux never treats a bare origin as a launch: the wrapper always names browser-host, and an

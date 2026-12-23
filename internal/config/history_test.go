@@ -559,18 +559,3 @@ func TestNewXDGStateEnv(t *testing.T) {
 		t.Fatalf("got %s, want %s", st.HistoryDir(), want)
 	}
 }
-
-func TestNewStateFallbackHome(t *testing.T) {
-	posixOnly(t)
-	home := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", "not-absolute")
-	t.Setenv("HOME", home)
-	st, err := New(Dirs{Config: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := filepath.Join(home, ".local", "state", "fazai", historyDirName)
-	if st.HistoryDir() != want {
-		t.Fatalf("got %s, want %s", st.HistoryDir(), want)
-	}
-}

@@ -618,7 +618,7 @@ func TestCodexResolvesExecutableAndAuthPathsAbsolute(t *testing.T) {
 	}}
 	o := CodexOptions{
 		LookPath: func(string) (string, error) { return filepath.Join("relbin", "codex"), nil },
-		Env:      []string{"PATH=/usr/bin:/bin", "CODEX_HOME=relhome"},
+		Env:      []string{"PATH=/usr/bin:/bin", "HOME=" + dir, "CODEX_HOME=relhome"},
 		Exec:     fake.run,
 	}
 	r := checkCodex(context.Background(), o)

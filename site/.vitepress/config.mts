@@ -85,6 +85,8 @@ export default defineConfig({
         items: [
           { text: 'Get started', link: '/get-started' },
           { text: 'Install with an agent', link: '/agent-install' },
+          { text: 'fazai on Windows', link: '/windows' },
+          { text: 'fazai on macOS', link: '/macos' },
         ],
       },
       {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -546,6 +547,23 @@ func TestWatcherRetryBacksOff(t *testing.T) {
 	}
 	if got := h.ctl.Status().Health.Takeover; !strings.Contains(got, "no devices") {
 		t.Errorf("takeover health = %q, want the watcher's error", got)
+	}
+}
+
+// The user allows Input Monitoring while fazai runs, so the pause must not grow meanwhile.
+func TestWatcherKeepsAskingForAMissingPermission(t *testing.T) {
+	w := newFakeWatcher()
+	w.behave = func(int, context.Context, func(takeover.Health)) error {
+		return fmt.Errorf("takeover: %w", takeover.ErrInputMonitoring)
+	}
+	newHarness(t, harnessOpts{startUnhealthy: true, script: replyScript("ok"), mod: func(d *coreDeps, _ string) {
+		d.Watcher = w
+		d.WatcherRetry = 20 * time.Millisecond // growing, the 8th run would come after 2.5 s
+	}})
+	for end := time.Now().Add(2 * time.Second); w.runCount() < 8; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("watcher ran %d times in 2 s", w.runCount())
+		}
 	}
 }
 

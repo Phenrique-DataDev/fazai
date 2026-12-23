@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux
 
 // Package hud is the GTK4 capsule: one prewarmed layer-shell overlay window that shows a
 // hudmodel.Model. The host installs style.HUDCSS, owns the model, applies events to it and

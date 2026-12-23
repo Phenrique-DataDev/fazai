@@ -20,6 +20,9 @@ import (
 
 func newOpenCodeTestFixture(t *testing.T) *openCodeTestFixture {
 	t.Helper()
+	if err := OpenCodeUnsupported(); err != nil {
+		t.Skip(err)
+	}
 	memoryRoot := testMemoryRoot(t)
 	home := t.TempDir()
 	dataHome := filepath.Join(home, "xdg-data")

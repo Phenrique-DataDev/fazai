@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux
 
 // Package atspi implements desktop.A11y over the AT-SPI D-Bus protocol.
 //

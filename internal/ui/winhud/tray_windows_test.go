@@ -59,7 +59,7 @@ func TestTrayIconHandles(t *testing.T) {
 }
 
 func TestTrayPopupMenuIsBuiltAndFreed(t *testing.T) {
-	m, err := newPopupMenu(trayItems(tray.Snapshot{State: core.StateIdle, Yolo: true}))
+	m, err := newPopupMenu(trayItems(tray.Snapshot{State: core.StateIdle, Yolo: true}, false))
 	if err != nil {
 		t.Fatal(err)
 	}

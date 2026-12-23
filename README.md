@@ -11,7 +11,8 @@ Wayland first, [niri](https://github.com/YaLTeR/niri) first (also sway, Hyprland
 
 **Docs:** https://nathabonfim59.github.io/fazai/
 
-**Status:** early development.
+**Status:** early development. macOS support is in [beta](docs/macos.md), and Windows is an
+[early preview](docs/windows.md). The rest of this page is about Linux.
 
 ## Requirements
 

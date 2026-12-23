@@ -54,6 +54,10 @@ type CodexSession struct {
 	seenTurnIDs        map[string]struct{}
 	maxSeenTurnIDs     int
 	assistantTextLimit int64
+
+	// logsBlocked is set where fazai keeps Codex's log database from opening: its one warning
+	// about that is then expected.
+	logsBlocked bool
 }
 
 type codexModelFallback struct {
@@ -167,10 +171,11 @@ type codexStartup struct {
 	nextID           int64
 	threadID         string
 	notifiedThreadID string
+	logsBlocked      bool
 }
 
 func runCodexStartup(ctx context.Context, proc *rpcProcess, opts Options, spec *codexLaunchSpec) (*CodexSession, error) {
-	c := &codexStartup{proc: proc, nextID: 1}
+	c := &codexStartup{proc: proc, nextID: 1, logsBlocked: spec.logDir != ""}
 
 	if err := c.initialize(ctx, spec); err != nil {
 		return nil, err
@@ -215,6 +220,13 @@ func runCodexStartup(ctx context.Context, proc *rpcProcess, opts Options, spec *
 		return nil, err
 	}
 
+	// Codex has opened its databases by now, and hasn't seen a screenshot yet.
+	if c.logsBlocked {
+		if err := checkCodexLogsBlocked(ctx, proc.cmd.Process.Pid, spec.logDir); err != nil {
+			return nil, codexInitError(err.Error())
+		}
+	}
+
 	in := Init{
 		SessionID:      thread.id,
 		Model:          thread.effectiveModel,
@@ -246,6 +258,7 @@ func runCodexStartup(ctx context.Context, proc *rpcProcess, opts Options, spec *
 		seenTurnIDs:        make(map[string]struct{}),
 		maxSeenTurnIDs:     codexMaxSeenTurnIDs,
 		assistantTextLimit: maxLineBytes,
+		logsBlocked:        c.logsBlocked,
 	}, nil
 }
 
@@ -679,6 +692,11 @@ func (c *codexStartup) notification(m rpcMessage) error {
 			return codexInitError(codexRemoteControlDisabledRejection)
 		}
 		return nil
+	case "warning":
+		if c.logsBlocked && isCodexLogsBlockedWarning(m.Params) {
+			return nil
+		}
+		return codexUnexpectedStartupNotificationError(m.Method)
 	default:
 		return codexUnexpectedStartupNotificationError(m.Method)
 	}

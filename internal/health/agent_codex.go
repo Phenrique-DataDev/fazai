@@ -158,6 +158,10 @@ func checkCodex(ctx context.Context, o CodexOptions) (res Result) {
 	// Runtime sessions use the strict app-server config contract validated against the shared
 	// minimum; fail clearly on older or prerelease CLIs instead of running options their schema
 	// might not support.
+	if agent.CodexVersionTooNew(version) {
+		return agentResult(label, Failed, "This Codex CLI version hasn't been checked with fazai on macOS yet",
+			"Install Codex CLI "+agent.CodexNewestVersion()+", or choose Claude Code in settings.", "found "+version)
+	}
 	if !agent.CodexVersionSupported(version) {
 		fix := "Update Codex CLI to version " + agent.CodexMinimumVersion + " or newer, then run codex login status in a terminal."
 		if _, stable := parseStableVersion(version); stable {

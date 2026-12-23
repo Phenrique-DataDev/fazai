@@ -33,10 +33,21 @@ func AgentProbe(kind core.AgentKind) Probe {
 	case core.AgentCodex:
 		return CodexProbe(CodexOptions{})
 	case core.AgentOpenCode:
+		if err := agent.OpenCodeUnsupported(); err != nil {
+			return unsupportedOpenCodeProbe()
+		}
 		return OpenCodeProbe(OpenCodeOptions{})
 	default:
 		return unknownAgentProbe(kind)
 	}
+}
+
+// unsupportedOpenCodeProbe answers where agent.OpenCodeUnsupported refuses OpenCode: only macOS.
+func unsupportedOpenCodeProbe() Probe {
+	return Probe{Checks: []Check{Claude}, Run: func(context.Context) []Result {
+		return []Result{agentResult("OpenCode", Failed, "OpenCode isn't supported on macOS",
+			"Choose Claude Code or Codex in settings.", "it saves screenshots to disk")}
+	}}
 }
 
 func unknownAgentProbe(kind core.AgentKind) Probe {

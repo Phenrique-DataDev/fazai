@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux
 
 // Package pointergtk applies capture pointer suppression to one GTK native surface.
 package pointergtk

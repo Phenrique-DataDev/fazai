@@ -11,7 +11,8 @@ import (
 
 // The Windows watcher's portable half: what a low-level hook message means and how one watcher
 // run starts, reports and stops. It has no build tag so it is tested on every platform against a
-// fake hookBackend; hook_windows.go supplies the real hooks.
+// fake hookBackend; hook_windows.go supplies the real hooks. The macOS watcher (tap.go) reuses the
+// sink and the run lifecycle, not the message classification or the hook replacement.
 //
 // Windows marks input that SendInput produced (fazai's own included) with an injected flag. Such
 // input is never the human: the same rule as virtual uinput devices on Linux. A remote-control
@@ -89,6 +90,9 @@ type hookSink struct {
 	rearm atomic.Bool
 	// degraded is the health to report while a hook couldn't be replaced; nil while all is well.
 	degraded atomic.Pointer[Health]
+	// alerts carries health that must be reported at once, even if it has already recovered: input
+	// may have been missed. Only the macOS watcher sends any.
+	alerts chan Health
 
 	down        [256]bool // physical keys held, so auto-repeat adds nothing (as on Linux)
 	lastPointer time.Time
@@ -96,7 +100,7 @@ type hookSink struct {
 }
 
 func newHookSink(now func() time.Time) *hookSink {
-	return &hookSink{now: now, events: make(chan Event, hookQueue), escape: make(chan Event, 1), pulse: make(chan struct{}, 1)}
+	return &hookSink{now: now, events: make(chan Event, hookQueue), escape: make(chan Event, 1), pulse: make(chan struct{}, 1), alerts: make(chan Health, 4)}
 }
 
 // loopAlive is called by the hook thread's message loop on every message it takes, timer
@@ -104,6 +108,15 @@ func newHookSink(now func() time.Time) *hookSink {
 func (s *hookSink) loopAlive() {
 	select {
 	case s.pulse <- struct{}{}:
+	default:
+	}
+}
+
+// alert queues h for an immediate report. It never blocks: when the queue is full, faults are
+// already on their way.
+func (s *hookSink) alert(h Health) {
+	select {
+	case s.alerts <- h:
 	default:
 	}
 }
@@ -218,7 +231,7 @@ func requestRearm() {
 	}
 }
 
-// hookRunner is the Windows watcher's lifecycle, over any backend.
+// hookRunner is the lifecycle of the Windows and macOS watchers, over any backend.
 type hookRunner struct {
 	backend      hookBackend
 	now          func() time.Time
@@ -299,6 +312,8 @@ func (h hookRunner) run(ctx context.Context, emit func(Event), report func(Healt
 			emit(ev)
 		case ev := <-sink.events:
 			emit(ev)
+		case a := <-sink.alerts:
+			report(a)
 		case <-sink.pulse:
 			lastPulse = h.now()
 		case <-beat.C:

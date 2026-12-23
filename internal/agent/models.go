@@ -141,6 +141,11 @@ func (d catalogDeps) baseEnv() []string {
 // the private data/state/cache/runtime directories. Providers defined only by user global
 // config or plugins are intentionally absent rather than executed.
 func ListModels(ctx context.Context, kind core.AgentKind) ([]core.ModelInfo, error) {
+	if NormalizeKind(kind) == core.AgentOpenCode {
+		if err := OpenCodeUnsupported(); err != nil {
+			return nil, err
+		}
+	}
 	return listModels(ctx, kind, defaultCatalogDeps())
 }
 

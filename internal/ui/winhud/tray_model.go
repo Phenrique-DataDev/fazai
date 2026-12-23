@@ -25,6 +25,9 @@ type trayModelDeps struct {
 	Refused func(error)
 	// Open shows the settings window. It only asks: it must not wait for it.
 	Open func()
+	// Type opens the text entry, like Open. It is nil where there is none, and the menu then
+	// lacks the item.
+	Type func()
 }
 
 // trayMenu is one opening of the menu: the items as the user sees them and the guard
@@ -67,10 +70,10 @@ func traySnapshot(state core.State, s core.Settings) tray.Snapshot {
 	return tray.Snapshot{State: state, Yolo: s.Approvals == core.ApproveYolo}
 }
 
-// trayItems is the Linux menu without the entry that needs the GTK text entry.
-func trayItems(s tray.Snapshot) []tray.Item {
+// trayItems is the Linux menu, without the item for a text entry where there is none.
+func trayItems(s tray.Snapshot, typing bool) []tray.Item {
 	return slices.DeleteFunc(s.Items(), func(it tray.Item) bool {
-		return it.Action == tray.TypeRequest
+		return it.Action == tray.TypeRequest && !typing
 	})
 }
 
@@ -118,7 +121,7 @@ func (m *trayModel) open() (trayMenu, bool) {
 	if !m.current(serial, gate) {
 		return trayMenu{}, false
 	}
-	return trayMenu{items: trayItems(traySnapshot(st.State, st.Settings)), serial: serial, gate: gate}, true
+	return trayMenu{items: trayItems(traySnapshot(st.State, st.Settings), m.d.Type != nil), serial: serial, gate: gate}, true
 }
 
 // current reports that the menu is still in effect in the guard generation it was made in. It
@@ -154,7 +157,7 @@ func (m *trayModel) choose(menu trayMenu, id uint32) bool {
 		return false
 	}
 	st := m.d.Ctl.Status()
-	if now, ok := trayItem(trayItems(traySnapshot(st.State, st.Settings)), id); !ok || !now.Enabled {
+	if now, ok := trayItem(trayItems(traySnapshot(st.State, st.Settings), m.d.Type != nil), id); !ok || !now.Enabled {
 		return false
 	}
 	// Last, so nothing slow sits between the recheck and the action.
@@ -169,6 +172,11 @@ func (m *trayModel) choose(menu trayMenu, id uint32) bool {
 		} else {
 			m.d.Ctl.Listen()
 		}
+	case tray.TypeRequest:
+		if m.d.Type == nil {
+			return false
+		}
+		m.d.Type()
 	case tray.NewConversation:
 		m.d.Ctl.NewConversation()
 	case tray.ToggleYolo:

@@ -13,7 +13,8 @@ import (
 // privateDir is a unique directory tree only the current user can reach. Agent children get
 // their config, home, caches, state and empty working directory beneath it, and remove deletes
 // the whole tree. On Linux it lives on a verified memory filesystem (tmpfs or ramfs) with mode
-// 0700; on Windows it lives under LOCALAPPDATA with a protected DACL granting only the user.
+// 0700; on Windows it lives under LOCALAPPDATA with a protected DACL granting only the user; on
+// macOS it is a 0700 folder on disk, under the user's caches.
 type privateDir struct {
 	root string
 	// base is the trusted, already verified parent the root was created in: on Windows the

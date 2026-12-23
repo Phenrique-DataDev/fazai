@@ -24,7 +24,7 @@ fazai version
 `fazai daemon` must run inside your Wayland session. It refuses to start without `WAYLAND_DISPLAY`, except with `--demo`.
 
 - `--demo` plays a scripted session with no Hex, agent or compositor protocols needed. Good for seeing the capsule.
-- `--headless` prints events as JSON lines instead of drawing the capsule.
+- `--headless` prints events as JSON lines instead of drawing the capsule. On macOS it only works together with `--demo`.
 
 Only one daemon runs per user. `fazai ctl` talks to it over `$XDG_RUNTIME_DIR/fazai/fazai.sock`, which only your user can open; set `FAZAI_SOCKET` to use another path.
 

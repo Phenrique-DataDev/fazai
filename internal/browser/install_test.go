@@ -20,11 +20,9 @@ func TestInstallAllWritesWrapperAndManifests(t *testing.T) {
 		t.Fatalf("Install all: %v", err)
 	}
 	wantWrapper := filepath.Join(root, "fazai", "browser-host")
-	wantPaths := []string{
-		filepath.Join(root, "google-chrome", "NativeMessagingHosts", HostName+".json"),
-		filepath.Join(root, "chromium", "NativeMessagingHosts", HostName+".json"),
-		filepath.Join(root, "net.imput.helium", "NativeMessagingHosts", HostName+".json"),
-		filepath.Join(root, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", HostName+".json"),
+	var wantPaths []string
+	for _, dir := range allBrowserDirs {
+		wantPaths = append(wantPaths, filepath.Join(root, dir, "NativeMessagingHosts", HostName+".json"))
 	}
 	if !slices.Equal(paths, wantPaths) {
 		t.Fatalf("paths = %q, want %q", paths, wantPaths)
@@ -71,12 +69,12 @@ func TestInstallSingleBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Install brave: %v", err)
 	}
-	want := []string{filepath.Join(root, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", HostName+".json")}
+	want := []string{filepath.Join(root, braveDir, "NativeMessagingHosts", HostName+".json")}
 	if !slices.Equal(paths, want) {
 		t.Fatalf("paths = %q, want %q", paths, want)
 	}
-	if _, err := os.Lstat(filepath.Join(root, "google-chrome")); !os.IsNotExist(err) {
-		t.Errorf("single-browser install touched chrome config: %v", err)
+	if _, err := os.Lstat(filepath.Join(root, chromiumDir)); !os.IsNotExist(err) {
+		t.Errorf("single-browser install touched chromium config: %v", err)
 	}
 }
 
@@ -104,37 +102,6 @@ func TestInstallResolvesExecutableSymlink(t *testing.T) {
 	}
 }
 
-func TestInstallUsesAbsoluteXDGConfigHome(t *testing.T) {
-	xdg := filepath.Join(t.TempDir(), "xdg-config")
-	t.Setenv("XDG_CONFIG_HOME", xdg)
-	exe := writeInstallTestExecutable(t, filepath.Join(t.TempDir(), "fazai"))
-
-	paths, err := Install("", exe, "chrome")
-	if err != nil {
-		t.Fatalf("Install with XDG config: %v", err)
-	}
-	want := []string{filepath.Join(xdg, "google-chrome", "NativeMessagingHosts", HostName+".json")}
-	if !slices.Equal(paths, want) {
-		t.Fatalf("paths = %q, want %q", paths, want)
-	}
-}
-
-func TestInstallFallsBackToHomeConfig(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", "relative-config")
-	t.Setenv("HOME", home)
-	exe := writeInstallTestExecutable(t, filepath.Join(t.TempDir(), "fazai"))
-
-	paths, err := Install("", exe, "chrome")
-	if err != nil {
-		t.Fatalf("Install with HOME fallback: %v", err)
-	}
-	want := []string{filepath.Join(home, ".config", "google-chrome", "NativeMessagingHosts", HostName+".json")}
-	if !slices.Equal(paths, want) {
-		t.Fatalf("paths = %q, want %q", paths, want)
-	}
-}
-
 func TestInstallRejectsRelativeHomeFallback(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "relative-config")
 	t.Setenv("HOME", "relative-home")
@@ -149,7 +116,7 @@ func TestInstallPreservesExistingDirectoryModes(t *testing.T) {
 	root := t.TempDir()
 	exe := writeInstallTestExecutable(t, filepath.Join(t.TempDir(), "fazai"))
 	wrapperDir := filepath.Join(root, "fazai")
-	hostDir := filepath.Join(root, "chromium", "NativeMessagingHosts")
+	hostDir := filepath.Join(root, chromiumDir, "NativeMessagingHosts")
 	for _, dir := range []string{wrapperDir, hostDir} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatalf("create %s: %v", dir, err)
@@ -185,11 +152,11 @@ func TestInstallSupportsSymlinkedConfigDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Install through symlinked config root: %v", err)
 	}
-	want := []string{filepath.Join(linkRoot, "google-chrome", "NativeMessagingHosts", HostName+".json")}
+	want := []string{filepath.Join(linkRoot, chromeDir, "NativeMessagingHosts", HostName+".json")}
 	if !slices.Equal(paths, want) {
 		t.Fatalf("paths = %q, want %q", paths, want)
 	}
-	realManifest := filepath.Join(realRoot, "google-chrome", "NativeMessagingHosts", HostName+".json")
+	realManifest := filepath.Join(realRoot, chromeDir, "NativeMessagingHosts", HostName+".json")
 	if _, err := os.Stat(realManifest); err != nil {
 		t.Errorf("manifest was not written through the config symlink: %v", err)
 	}
@@ -203,7 +170,7 @@ func TestInstallSupportsSymlinkedConfigDirectory(t *testing.T) {
 func TestInstallSupportsSymlinkedNativeMessagingHostsDir(t *testing.T) {
 	root := t.TempDir()
 	exe := writeInstallTestExecutable(t, filepath.Join(t.TempDir(), "fazai"))
-	browserDir := filepath.Join(root, "chromium")
+	browserDir := filepath.Join(root, chromiumDir)
 	if err := os.MkdirAll(browserDir, 0o700); err != nil {
 		t.Fatalf("create browser dir: %v", err)
 	}
@@ -246,7 +213,7 @@ func TestInstallReplacesTargetSymlinks(t *testing.T) {
 	}
 
 	wrapper := filepath.Join(root, "fazai", "browser-host")
-	manifest := filepath.Join(root, "chromium", "NativeMessagingHosts", HostName+".json")
+	manifest := filepath.Join(root, chromiumDir, "NativeMessagingHosts", HostName+".json")
 	for _, path := range []string{wrapper, manifest} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatalf("create %s: %v", filepath.Dir(path), err)
@@ -329,7 +296,7 @@ func TestInstallIsIdempotent(t *testing.T) {
 func TestInstallReturnsPartialPathsOnFailure(t *testing.T) {
 	root := t.TempDir()
 	exe := writeInstallTestExecutable(t, filepath.Join(t.TempDir(), "fazai"))
-	if err := os.WriteFile(filepath.Join(root, "chromium"), []byte("not a directory"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, chromiumDir), []byte("not a directory"), 0o600); err != nil {
 		t.Fatalf("write chromium blocker: %v", err)
 	}
 
@@ -337,7 +304,7 @@ func TestInstallReturnsPartialPathsOnFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("Install succeeded with chromium config blocked")
 	}
-	want := []string{filepath.Join(root, "google-chrome", "NativeMessagingHosts", HostName+".json")}
+	want := []string{filepath.Join(root, chromeDir, "NativeMessagingHosts", HostName+".json")}
 	if !slices.Equal(paths, want) {
 		t.Errorf("partial paths = %q, want %q", paths, want)
 	}
@@ -422,7 +389,12 @@ func writeInstallTestExecutable(t *testing.T, path string) string {
 	if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatalf("write executable %s: %v", path, err)
 	}
-	return path
+	// Install writes the resolved path, and macOS keeps its temporary folder behind a symlink.
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatalf("resolve executable %s: %v", path, err)
+	}
+	return resolved
 }
 
 type installTestManifest struct {

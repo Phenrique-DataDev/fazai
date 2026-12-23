@@ -70,6 +70,9 @@ func prepareOpenCodeLaunchWithCatalog(ctx context.Context, opts Options, run ope
 	if kind != core.AgentOpenCode {
 		return nil, fmt.Errorf("agent: %s isn't supported by the OpenCode backend", kind)
 	}
+	if err := OpenCodeUnsupported(); err != nil {
+		return nil, err
+	}
 	// Invalid model shapes are a positively unusable selection, not an auth/process failure.
 	// They are rejected before any catalog query, private state or child process exists.
 	if opts.Model != "" {

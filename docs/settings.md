@@ -10,7 +10,7 @@ Change settings on the Settings page of the fazai window (`fazai ctl show window
 | **Model** | The default model | A model name for the selected agent. Empty uses the default described in [Agent, model and effort](#agent-model-and-effort). OpenCode model names are `provider/model`. An explicit effort variant can be written `provider/model#variant`. |
 | **Effort** | Default | How long the agent thinks before acting: Low, Medium, High, X-high or Max. Empty uses the CLI default. |
 | **Ask before** | Important steps | When to stop for your OK. See [Approvals](./using.md#approvals). Commands always ask, unless yolo is on (`fazai ctl yolo on`). |
-| **Require takeover detection** | on | Act only while fazai can tell when you touch the mouse or keyboard. Turn off only if you can't join the `input` group. |
+| **Require takeover detection** | on | Act only while fazai can tell when you touch the mouse or keyboard. Turn off only if you can't join the `input` group. On macOS it is always on. |
 | **Language hint** | Hex's setting | Passed to Hex for dictation, like `pt-BR`. |
 | **Follow-up window** | 3m | Requests within this time continue the same conversation. Write it like `3m` or `90s`; `0s` makes every request a new conversation. |
 | **Show markers and annotations** | on | The ring before each click, and the circles, arrows and labels the agent draws to point things out. |
@@ -53,6 +53,8 @@ The valid values are Low, Medium, High, X-high and Max (`low`, `medium`, `high`,
 | settings | `~/.config/fazai/settings.json` (or `$XDG_CONFIG_HOME/fazai`) |
 | conversation history | `~/.local/state/fazai/history/` (or `$XDG_STATE_HOME/fazai`), one JSON file per conversation |
 | daemon socket | `$XDG_RUNTIME_DIR/fazai/fazai.sock` |
+
+These are the Linux paths. [Windows](./windows.md#settings-and-data) and [macOS](./macos.md#settings-and-data) have their own.
 
 History holds your requests, the agent's answers and a one-line summary of each step. It never holds screenshots or audio. Delete conversations from the Conversations page, or remove the folder.
 

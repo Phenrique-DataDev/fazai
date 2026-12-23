@@ -2,7 +2,7 @@
 
 Claude reaches your desktop only through fazai's tools. Claude Code runs with its own tools switched off (no file editing, no web fetch, no shell of its own) and an MCP configuration that holds fazai alone. These are all of its desktop tools. With the [browser extension](./browser.md) connected, it can also read and act in the active browser tab.
 
-The tools have the same names on Linux and Windows. The tables note where the two differ, and [fazai on Windows](./windows.md) has the details.
+The tools have the same names on Linux, Windows and macOS. The tables note where Linux and Windows differ. [fazai on Windows](./windows.md) and [fazai on macOS](./macos.md) have the details.
 
 ## See
 

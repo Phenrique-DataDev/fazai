@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux
 
 // Package window is fazai's main window: a normal GTK toplevel with a sidebar of pages
 // (conversations, settings, setup) beside a raised content panel. It builds pages lazily

@@ -18,7 +18,6 @@ import (
 const (
 	defaultRequestTimeout    = 5 * time.Second
 	defaultHeartbeatInterval = 3 * time.Second
-	defaultStartTimeout      = 5 * time.Second
 	defaultStartPollInterval = 150 * time.Millisecond
 	defaultCleanupTimeout    = 2 * time.Second
 	// Hex waits up to 120s for the recognizer to finalize a dictation before it answers
@@ -39,7 +38,8 @@ type Options struct {
 	RequestTimeout time.Duration
 	// HeartbeatInterval controls how often heartbeats refresh Hex's 10s lease. Defaults to 3s.
 	HeartbeatInterval time.Duration
-	// StartTimeout bounds the auto-start (`hex start`) and readiness polling window. Defaults to 5s.
+	// StartTimeout bounds the auto-start (`hex start`) and readiness polling window. Defaults to
+	// defaultStartTimeout.
 	StartTimeout time.Duration
 	// StartPollInterval is the delay between discovery polls after `hex start`. Defaults to 150ms.
 	StartPollInterval time.Duration
@@ -491,7 +491,7 @@ func dictationURL(ep endpoint, id, suffix string) string {
 }
 
 func defaultStartHex(ctx context.Context) error {
-	hexPath, err := exec.LookPath("hex")
+	hexPath, err := findHex()
 	if err != nil {
 		return fmt.Errorf("hex command not found: %w", ErrNotRunning)
 	}

@@ -1,11 +1,13 @@
-// Package config stores fazai's settings and conversation history. On Linux and other Unix
-// systems settings live under the XDG config directory ($XDG_CONFIG_HOME/fazai/settings.json,
+// Package config stores fazai's settings and conversation history. On Linux
+// settings live under the XDG config directory ($XDG_CONFIG_HOME/fazai/settings.json,
 // default ~/.config) and history under the XDG state directory ($XDG_STATE_HOME/fazai/history/,
 // default ~/.local/state). Files are 0600 inside a 0700 directory, and writes go through a temp
 // file + rename: a symlinked file is replaced, never written through, and a crash never leaves
 // a half-written file. Symlinks are never followed: a symlinked file is rejected on load
 // (alongside FIFOs and other non-regular files, without blocking) and replaced on save, and a
 // symlinked final dir makes the save fail rather than write outside the configured location.
+//
+// On macOS both live in ~/Library/Application Support/fazai, with the same file rules.
 //
 // On Windows settings roam with the profile (%APPDATA%\fazai) and history stays on this
 // computer (%LOCALAPPDATA%\fazai\history). Every directory fazai keeps there has a protected
@@ -32,18 +34,18 @@ const settingsFile = "settings.json"
 const maxSettingsSize = 1 << 20
 
 // Dirs overrides the directories a Store uses. An empty field resolves to its platform
-// default: the XDG directory on Unix, the profile folder on Windows.
+// default: the XDG directory on Linux, Application Support on macOS, the profile folder on Windows.
 type Dirs struct {
 	Config string // settings; default $XDG_CONFIG_HOME/fazai or ~/.config/fazai (Windows: %APPDATA%\fazai)
 	State  string // history; default $XDG_STATE_HOME/fazai or ~/.local/state/fazai (Windows: %LOCALAPPDATA%\fazai)
 }
 
 // dirRole names where one Store directory comes from on each platform. An absolute XDG
-// variable wins everywhere; otherwise Unix falls back under $HOME and Windows to the profile
-// folder variable.
+// variable wins everywhere; otherwise Linux falls back under $HOME, macOS to Application
+// Support and Windows to the profile folder variable.
 type dirRole struct {
 	xdgEnv     string // XDG_CONFIG_HOME or XDG_STATE_HOME
-	homeSuffix string // Unix fallback under $HOME
+	homeSuffix string // Linux fallback under $HOME
 	profileEnv string // Windows fallback: APPDATA (roams) or LOCALAPPDATA (stays on this computer)
 }
 

@@ -30,6 +30,9 @@ type codexLaunchSpec struct {
 	cwd     string
 	cleanup func() error
 	secrets []string
+	// logDir is the plain file that keeps Codex from opening its log database, set only on macOS
+	// (blockCodexLogs).
+	logDir string
 	// probeTimeout bounds the --version probe; zero means codexVersionProbeTimeout. Only tests
 	// set it, so the timeout path runs without waiting out the real limit.
 	probeTimeout time.Duration
@@ -121,8 +124,12 @@ func prepareCodexLaunch(opts Options) (_ *codexLaunchSpec, retErr error) {
 	}
 
 	codexHome := filepath.Join(priv.root, "codex")
+	logDir, err := blockCodexLogs(priv.root)
+	if err != nil {
+		return nil, err
+	}
 	configPath := filepath.Join(codexHome, "config.toml")
-	if err := writeCodexConfig(configPath, mcpExe, opts.Socket, opts.SessionCapability); err != nil {
+	if err := writeCodexConfig(configPath, logDir, mcpExe, opts.Socket, opts.SessionCapability); err != nil {
 		return nil, err
 	}
 	if login, err = linkCodexLoginFrom(authSrc, codexHome); err != nil {
@@ -142,6 +149,7 @@ func prepareCodexLaunch(opts Options) (_ *codexLaunchSpec, retErr error) {
 		cwd:     cwd,
 		cleanup: cleanup,
 		secrets: secrets,
+		logDir:  logDir,
 	}, nil
 }
 
@@ -400,11 +408,19 @@ tool_timeout_sec = %.1f
 
 // writeCodexConfig creates config.toml exclusively as a private file (0600 on Linux, a
 // user-only DACL on Windows) and verifies it before returning. The caller's private directory
-// cleanup removes it on error.
-func writeCodexConfig(path, mcpExe, socket, capability string) error {
+// cleanup removes it on error. A logDir (macOS only) is written as log_dir.
+func writeCodexConfig(path, logDir, mcpExe, socket, capability string) error {
 	content, err := codexConfigTOML(mcpExe, socket, capability)
 	if err != nil {
 		return fmt.Errorf("build Codex config: %w", err)
+	}
+	if logDir != "" {
+		qLogDir, err := tomlQuote(logDir)
+		if err != nil {
+			return fmt.Errorf("build Codex config: quote log folder: %w", err)
+		}
+		// A top-level key, so it goes before the first table.
+		content = "log_dir = " + qLogDir + "\n" + content
 	}
 	return writeCodexConfigFile(path, content)
 }

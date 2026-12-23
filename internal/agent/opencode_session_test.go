@@ -854,7 +854,12 @@ func startOpenCodeFakeWithProcessStarter(t *testing.T, scenario string, mutate f
 	if err != nil {
 		t.Fatal(err)
 	}
-	cwd := t.TempDir()
+	// Resolved: the fake compares it with its own working directory, and macOS keeps its
+	// temporary folder behind a symlink.
+	cwd, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	logPath := filepath.Join(t.TempDir(), "acp.log")
 	cleanups := &atomic.Int32{}
 	prepare := func(_ context.Context, launchOpts Options) (*openCodeLaunchSpec, error) {

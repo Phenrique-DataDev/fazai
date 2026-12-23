@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/nathabonfim59/fazai/internal/core"
 	"github.com/nathabonfim59/fazai/internal/desktop/uia"
 	"github.com/nathabonfim59/fazai/internal/desktop/win32"
 	"github.com/nathabonfim59/fazai/internal/health"
@@ -72,3 +73,6 @@ func pingAndClose(ctx context.Context, b pingCloser) error {
 	}
 	return err
 }
+
+// platformSettings has nothing to change here.
+func platformSettings(s core.Settings) core.Settings { return s }

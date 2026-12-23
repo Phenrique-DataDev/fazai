@@ -130,6 +130,7 @@ func newCore(ctx context.Context, overlay core.Overlay, _ daemonOptions) (corePa
 	if err != nil {
 		return nil, fmt.Errorf("settings: %w", err)
 	}
+	settings = platformSettings(settings)
 	// A cleaner that cannot verify the root it would clean (a memory-only runtime directory on
 	// Linux, a private per-user folder on Windows) leaves everything in place. Startup continues
 	// either way; the diagnostic carries no auth data or session contents.
@@ -341,7 +342,7 @@ func (c *daemonCore) Run(ctx context.Context) error {
 // superviseWatcher runs the watcher. When it fails, the latest fault it reported (else its error)
 // keeps being reported so the HUD says why, and it starts again after a pause that doubles with
 // each consecutive failure up to maxWatcherBackoff times the base. A run that reported healthy
-// resets the pause. The fault text stays identical across retries, so Health changes only when
+// resets the pause, and so does a missing macOS permission. The fault text stays identical across retries, so Health changes only when
 // the cause does.
 func (c *daemonCore) superviseWatcher(ctx context.Context) {
 	var mu sync.Mutex // report may be called from the watcher's own goroutines
@@ -376,7 +377,11 @@ func (c *daemonCore) superviseWatcher(ctx context.Context) {
 			return
 		}
 		mu.Lock()
-		delay = min(delay*2, c.retry*maxWatcherBackoff)
+		if errors.Is(err, takeover.ErrInputMonitoring) {
+			delay = c.retry // the user may be allowing it right now, and asking again costs little
+		} else {
+			delay = min(delay*2, c.retry*maxWatcherBackoff)
+		}
 		mu.Unlock()
 	}
 }

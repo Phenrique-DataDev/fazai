@@ -103,9 +103,35 @@ func codexStableVersionParts(version string) ([3]int, bool) {
 }
 
 // CodexVersionSupported reports whether version is an exact stable semver release at or after
-// CodexMinimumVersion. Prereleases and build metadata are never accepted, even when their
-// numeric core is newer.
+// CodexMinimumVersion, and not one CodexVersionTooNew refuses. Prereleases and build metadata are
+// never accepted, even when their numeric core is newer.
 func CodexVersionSupported(version string) bool {
+	return codexVersionAtLeastMinimum(version) && !CodexVersionTooNew(version)
+}
+
+// CodexVersionTooNew reports whether version is a stable release this system refuses because nobody
+// has checked what it writes to disk. Only macOS has such a limit.
+func CodexVersionTooNew(version string) bool { return codexVersionAfter(version, codexNewestVersion) }
+
+// codexVersionAfter reports whether version belongs to a release line after newest (major, minor).
+// A zero newest is no limit; patch releases of the newest line are accepted.
+func codexVersionAfter(version string, newest [2]int) bool {
+	got, ok := codexStableVersionParts(version)
+	if !ok || newest == ([2]int{}) {
+		return false
+	}
+	return got[0] > newest[0] || got[0] == newest[0] && got[1] > newest[1]
+}
+
+// CodexNewestVersion names the newest accepted release line, or "" when there is no limit.
+func CodexNewestVersion() string {
+	if codexNewestVersion == ([2]int{}) {
+		return ""
+	}
+	return fmt.Sprintf("%d.%d", codexNewestVersion[0], codexNewestVersion[1])
+}
+
+func codexVersionAtLeastMinimum(version string) bool {
 	got, ok := codexStableVersionParts(version)
 	if !ok {
 		return false
@@ -254,6 +280,9 @@ func codexInvalidVersionError() error {
 }
 
 func codexUnsupportedVersionError(version string) error {
+	if CodexVersionTooNew(version) {
+		return fmt.Errorf("agent: Codex %s hasn't been checked on this system yet. Install Codex %s or choose Claude Code.", version, CodexNewestVersion())
+	}
 	return fmt.Errorf("agent: Codex %s or newer is required (found %s). Update Codex.", CodexMinimumVersion, version)
 }
 
