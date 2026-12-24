@@ -13,6 +13,9 @@ fazai ctl resume                     continue after a pause
 fazai ctl new                        start a new conversation
 fazai ctl approve | deny             answer the pending approval
 fazai ctl yolo on|off|toggle         toggle approvals between yolo (ask for nothing) and the default
+fazai ctl notes                      list your notes by app
+fazai ctl notes add <app> <text>     add a note for an app or site
+fazai ctl notes remove <app> [n]     remove note n, or all of the app's notes
 fazai ctl status                     print the daemon's state as JSON
 fazai doctor                         check the setup and print fixes
 fazai mcp                            the MCP server fazai starts for the selected agent (not for you)
@@ -36,6 +39,10 @@ niri can't bind a key release, so the suggested binding is a toggle. Compositors
 bindsym Mod4+Mod1+space exec fazai ctl talk start
 bindsym --release Mod4+Mod1+space exec fazai ctl talk stop
 ```
+
+## Notes
+
+`fazai ctl notes add Gmail "Sign as Ana"` saves a short instruction the agent follows when it works in that app or site. See [Notes for an app](./using.md#notes-for-an-app). Quote an app name that has spaces. Each form of the command prints the notes with the numbers `remove` takes.
 
 ## Status
 

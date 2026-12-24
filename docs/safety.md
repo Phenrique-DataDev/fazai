@@ -34,8 +34,9 @@ fazai hides its own capsule and markers before each desktop capture. Everything 
 - Screenshots and audio: **never written**.
 - Conversation history: your requests, the agent's answers and one line per step, in `~/.local/state/fazai/history/`. It is text only. Delete it from the Conversations page or remove the folder.
 - Settings in `~/.config/fazai/settings.json`.
+- Your [notes by app](./using.md#notes-for-an-app) in `~/.config/fazai/app-notes.json`. They are sent to the agent with every request.
 
-fazai's own persistent state is the history and settings above. This is separate from OpenCode's copied login database: that database is temporary CLI state in its memory-backed session tree, not another persistent copy, and cleanup removes it with the tree. Existing CLI logins remain where you stored them.
+fazai's own persistent state is the history, settings and notes above. This is separate from OpenCode's copied login database: that database is temporary CLI state in its memory-backed session tree, not another persistent copy, and cleanup removes it with the tree. Existing CLI logins remain where you stored them.
 
 ## Accounts and billing
 

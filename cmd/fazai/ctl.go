@@ -59,6 +59,8 @@ func runCtl(args []string) error {
 		}
 		_, err := fmt.Fprintf(os.Stdout, "approvals: %s\n", out.Approvals)
 		return err
+	case "notes":
+		return runCtlNotes(ctx, c, rest)
 	case "status":
 		var out json.RawMessage
 		if err := c.Call(ctx, "ctl.status", nil, &out); err != nil {

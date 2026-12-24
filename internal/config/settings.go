@@ -125,7 +125,7 @@ func (s *Store) LoadSettings() (core.Settings, error) {
 		return core.DefaultSettings(), err
 	}
 	set := core.DefaultSettings()
-	if err := decodeSettings(data, &set); err != nil {
+	if err := decodeObject(data, "settings", &set); err != nil {
 		return core.DefaultSettings(), fmt.Errorf("config: %s: %w", path, err)
 	}
 	if err := Validate(set); err != nil {
@@ -134,22 +134,23 @@ func (s *Store) LoadSettings() (core.Settings, error) {
 	return set, nil
 }
 
-func decodeSettings(data []byte, set *core.Settings) error {
+// decodeObject reads exactly one JSON object into v; what names the file's content in errors.
+func decodeObject(data []byte, what string, v any) error {
 	if trimmed := bytes.TrimSpace(data); len(trimmed) == 0 {
-		return errors.New("settings file is empty")
+		return fmt.Errorf("%s file is empty", what)
 	} else if trimmed[0] != '{' {
-		return errors.New("settings must be a JSON object")
+		return fmt.Errorf("%s must be a JSON object", what)
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
-	if err := dec.Decode(set); err != nil {
-		return fmt.Errorf("cannot parse settings: %w", err)
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("cannot parse %s: %w", what, err)
 	}
 	var extra any
 	switch err := dec.Decode(&extra); {
 	case err == nil:
-		return errors.New("unexpected data after the settings object")
+		return fmt.Errorf("unexpected data after the %s object", what)
 	case err != io.EOF:
-		return fmt.Errorf("cannot parse settings: %w", err)
+		return fmt.Errorf("cannot parse %s: %w", what, err)
 	}
 	return nil
 }
