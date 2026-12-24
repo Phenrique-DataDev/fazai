@@ -219,6 +219,8 @@ type Dependencies struct {
 	// Store persists settings and history; nil keeps both in memory only. New reads the saved
 	// history from it synchronously, so build the controller off the UI thread.
 	Store Store
+	// Memory keeps the user's app notes; nil turns them off.
+	Memory Memory
 	// CheckHealth runs the setup probes (health.Checker.Run) for the selected agent kind it is
 	// given; nil leaves Health to the live takeover and release state. It must return promptly
 	// once ctx ends.
@@ -298,6 +300,8 @@ type Controller struct {
 	modelFetches  map[core.AgentKind]*modelFetch
 	modelFallback *modelFallbackState
 	selectionGen  uint64 // bumps on every agent/model/effort selection change
+
+	memMu sync.Mutex // serializes read-change-write of deps.Memory; never taken with mu held
 }
 
 // releaseStatus tracks ReleaseAll batches. Mutating effects wait for a pending release and are

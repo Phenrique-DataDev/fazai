@@ -96,6 +96,8 @@ type coreDeps struct {
 	// Store persists settings and history (nil: memory only). The controller reads the saved
 	// history once while it is built and writes only from its own background worker.
 	Store orchestrator.Store
+	// Memory keeps the user's app notes (nil: off).
+	Memory orchestrator.Memory
 	// CheckHealth runs the setup probes for Run's first check and every Recheck, for the
 	// selected agent kind it is given (nil: Health follows only the live watcher and input
 	// release). Tests inject a fake: the real probes run commands and dial sockets.
@@ -148,6 +150,7 @@ func newCore(ctx context.Context, overlay core.Overlay, _ daemonOptions) (corePa
 		Overlay:     overlay,
 		A11y:        b.A11y,
 		Store:       store,
+		Memory:      store,
 		CheckHealth: daemonHealthCheck,
 		ListModels:  agent.ListModels,
 		Voice:       orchestrator.HexVoice(hexapi.New(hexapi.Options{})),
@@ -244,6 +247,7 @@ func buildCore(ctx context.Context, d coreDeps) (_ *daemonCore, err error) {
 		Input:         d.Input,
 		Overlay:       overlay,
 		Store:         d.Store,
+		Memory:        d.Memory,
 		CheckHealth:   d.CheckHealth,
 		BrowserStatus: bridge.Status,
 		ListModels:    d.ListModels,
@@ -449,11 +453,12 @@ func (c *daemonCore) Close() error {
 	return errors.Join(errs...)
 }
 
-// Register adds the core's private socket methods: the browser host bridge and the tool methods
-// `fazai mcp` calls. The controller checks the session capability and request id of every tool
+// Register adds the core's private socket methods: the browser host bridge, the notes commands of
+// `fazai ctl` and the tool methods `fazai mcp` calls. The controller checks the session capability and request id of every tool
 // call: the socket is same-user only, and nothing here grants a client more than that capability.
 func (c *daemonCore) Register(srv *ipc.Server) {
 	c.browser.Register(srv)
+	registerNotes(srv, c.ctl)
 	srv.Handle("tools.list", func(context.Context, json.RawMessage) (any, error) {
 		ts := c.ctl.ListTools()
 		if ts == nil {

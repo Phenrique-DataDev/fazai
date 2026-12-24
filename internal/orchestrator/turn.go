@@ -357,6 +357,7 @@ func (c *Controller) startSubLocked(tr *turn, text string, hist int) {
 }
 
 func (c *Controller) runSub(ctx context.Context, tr *turn, sub *subturn, text string, hist int) {
+	text = c.withMemory(text)
 	for attempt := 0; ; attempt++ {
 		if sub.fallback != nil && !c.fallbackSelectionCurrent(sub.fallback) {
 			c.subEnded(tr, sub, &session{kind: sub.fallback.selection.kind}, agent.Result{}, sub.fallback.err)

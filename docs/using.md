@@ -41,6 +41,19 @@ Shell commands always ask, whatever the setting — unless you turn on [yolo](./
 
 Move the mouse or press a key on your real keyboard and fazai pauses at once, before its next step. The capsule turns gray. **Resume** continues, **Stop** ends the turn (or `fazai ctl resume` and `fazai ctl cancel`). Esc in the capsule cancels at any time.
 
+## Notes for an app
+
+Tell fazai once how you want things done in an app or on a site, and it keeps to it whenever it works there:
+
+```
+fazai ctl notes add Gmail "Sign as Ana"
+fazai ctl notes add Firefox "Open links in a new tab"
+fazai ctl notes
+fazai ctl notes remove Gmail 1
+```
+
+You can keep notes for up to 10 apps, 5 for each, one line of at most 200 characters. A change applies from your next request. The notes go to the agent with every request, whichever app is open, and the agent decides which ones apply. They are preferences: they never skip an [approval](#approvals), and only you can write them, not the agent.
+
 ## The window
 
 `fazai ctl show window` opens the fazai window. It follows your desktop's light or dark theme. Closing it only hides it; the daemon keeps running.

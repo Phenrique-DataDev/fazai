@@ -32,6 +32,8 @@ func TestBrowserUsageLinuxUnchanged(t *testing.T) {
   ctl new           start a new conversation
   ctl show [hud|window]
   ctl yolo on|off|toggle  toggle approvals between yolo (ask for nothing) and the default
+  ctl notes         list your notes by app
+  ctl notes add <app> <text> | remove <app> [number]
   ctl status        print the current state as JSON
   mcp               MCP stdio server for the selected agent (fazai starts it)
   doctor            check Hex, the selected agent, niri, input group, protocols
