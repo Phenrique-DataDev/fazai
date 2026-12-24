@@ -136,6 +136,7 @@ cp -R /Applications/Fazai.app/Contents/Resources/extension ~/fazai-extension
 |---|---|
 | Settings | `~/Library/Application Support/fazai/settings.json` |
 | Notes by app | `~/Library/Application Support/fazai/app-notes.json` |
+| Routines | `~/Library/Application Support/fazai/routines.json` |
 | Conversation history | `~/Library/Application Support/fazai/history/` |
 | Daemon socket | `~/Library/Application Support/fazai/run/fazai.sock` |
 | Hex's connection file, which fazai only reads | `~/Library/Application Support/hex/local-api.json` |

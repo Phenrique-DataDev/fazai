@@ -328,6 +328,9 @@ func (c *Controller) runCall(cl *call, p mcp.CallParams) mcp.CallResult {
 		step.Error = failureSummary(res)
 	default:
 		step.Status = core.StepOK
+		if prep.Mutates {
+			tr.traceLocked(prep.Trace)
+		}
 	}
 	c.addMessageLocked(core.Message{Role: core.RoleStep, Step: &step})
 	c.emitLocked(core.Event{Kind: core.EvStepFinished, Step: copyStep(&step)})

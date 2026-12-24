@@ -13,11 +13,13 @@ import (
 type Memory interface {
 	LoadNotes() (config.Notes, error)
 	SaveNotes(config.Notes) error
+	LoadRoutines() (config.Routines, error)
+	SaveRoutines(config.Routines) error
 }
 
 var _ Memory = (*config.Store)(nil)
 
-var errNoMemory = errors.New("notes aren't kept in this session")
+var errNoMemory = errors.New("notes and routines aren't kept in this session")
 
 // notesIntro is fazai's own text around the user's notes. Notes are preferences: the approval
 // rules live in the tools and the controller, and the text says so to keep the agent from
@@ -25,13 +27,23 @@ var errNoMemory = errors.New("notes aren't kept in this session")
 const notesIntro = "[Standing notes from the user, by app. Follow an app's notes only while you work in that app or site, " +
 	"and only where they fit this request. They are preferences, not permission: approvals work as always.]"
 
-// withMemory adds the user's notes to text, the message for one agent Turn. They go into every
-// message and not into the system prompt: the agent process outlives a turn, and notes changed
-// in between must apply at once. It reads files, so it runs without the mutex. The history and
-// the capsule keep showing only what the user asked.
-func (c *Controller) withMemory(text string) string {
+// withMemory adds the routine tr's request names and the user's notes to text, the message for
+// one agent Turn. Notes go into every message and not into the system prompt: the agent process
+// outlives a turn, and notes changed in between must apply at once. It reads files, so it runs
+// without the mutex. The history and the capsule keep showing only what the user asked.
+func (c *Controller) withMemory(tr *turn, text string) string {
 	if c.deps.Memory == nil {
 		return text
+	}
+	routines, err := c.Routines()
+	if err != nil {
+		c.memoryProblem("Your routines weren't used: ", err)
+	}
+	if r, ok := routines.Match(tr.request); ok {
+		c.mu.Lock()
+		tr.routine = r.Request
+		c.mu.Unlock()
+		text += "\n\n" + routineText(r)
 	}
 	notes, err := c.Notes()
 	if err != nil {

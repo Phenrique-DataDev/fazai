@@ -13,9 +13,23 @@ import (
 )
 
 type fakeMemory struct {
-	mu      sync.Mutex
-	notes   config.Notes
-	loadErr error
+	mu       sync.Mutex
+	notes    config.Notes
+	routines config.Routines
+	loadErr  error
+}
+
+func (m *fakeMemory) LoadRoutines() (config.Routines, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.routines, m.loadErr
+}
+
+func (m *fakeMemory) SaveRoutines(rs config.Routines) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.routines = rs
+	return nil
 }
 
 func (m *fakeMemory) LoadNotes() (config.Notes, error) {

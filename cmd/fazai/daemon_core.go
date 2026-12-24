@@ -96,7 +96,7 @@ type coreDeps struct {
 	// Store persists settings and history (nil: memory only). The controller reads the saved
 	// history once while it is built and writes only from its own background worker.
 	Store orchestrator.Store
-	// Memory keeps the user's app notes (nil: off).
+	// Memory keeps the user's app notes and routines (nil: off).
 	Memory orchestrator.Memory
 	// CheckHealth runs the setup probes for Run's first check and every Recheck, for the
 	// selected agent kind it is given (nil: Health follows only the live watcher and input
@@ -453,12 +453,14 @@ func (c *daemonCore) Close() error {
 	return errors.Join(errs...)
 }
 
-// Register adds the core's private socket methods: the browser host bridge, the notes commands of
-// `fazai ctl` and the tool methods `fazai mcp` calls. The controller checks the session capability and request id of every tool
-// call: the socket is same-user only, and nothing here grants a client more than that capability.
+// Register adds the core's private socket methods: the browser host bridge, the notes and routine
+// commands of `fazai ctl` and the tool methods `fazai mcp` calls. The controller checks the
+// session capability and request id of every tool call: the socket is same-user only, and nothing
+// here grants a client more than that capability.
 func (c *daemonCore) Register(srv *ipc.Server) {
 	c.browser.Register(srv)
 	registerNotes(srv, c.ctl)
+	registerRoutines(srv, c.ctl)
 	srv.Handle("tools.list", func(context.Context, json.RawMessage) (any, error) {
 		ts := c.ctl.ListTools()
 		if ts == nil {

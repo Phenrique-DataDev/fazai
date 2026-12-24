@@ -50,6 +50,7 @@ type turn struct {
 
 	// agent
 	request   string // what the user asked; repeated in the Resume follow-up
+	routine   string // the request of the saved routine this turn runs, "" for none
 	sub       *subturn
 	acc       strings.Builder // deltas of the assistant message being streamed
 	msgID     string          // ID of the last assistant message recorded
@@ -72,6 +73,9 @@ type turn struct {
 	calls       map[string]*call
 	gate        chan struct{} // one tool call between approval and effect at a time
 	noWatchNote bool          // the "takeover is off" notice was shown this turn
+
+	trace     []string // finished steps that changed something, for SaveRoutine
+	traceFull bool     // there were more than a routine holds
 }
 
 // subturn is one Claude Turn of a user turn: the request, then one per Resume.
@@ -195,6 +199,7 @@ func (c *Controller) doneLocked(tr *turn) {
 	// Claude finished while a call still waited for approval: that step never ran.
 	c.denyPendingLocked(true)
 	c.flushTextLocked(tr)
+	c.rememberLocked(tr)
 	c.emitLocked(core.Event{Kind: core.EvTurnDone, Usage: c.usageLocked(tr, false)})
 	c.endTurnLocked(tr, false)
 	c.setStateLocked(core.StateDone, "")
@@ -260,6 +265,7 @@ func (c *Controller) Submit(text string) {
 func (c *Controller) askLocked(tr *turn, text string) {
 	tr.phase = phaseAgent
 	tr.request = text
+	c.lastDone = nil
 	hist := len(c.conv.Messages)
 	c.addMessageLocked(core.Message{Role: core.RoleUser, Text: text})
 	c.emitLocked(core.Event{Kind: core.EvUserMessage, Text: text})
@@ -357,7 +363,7 @@ func (c *Controller) startSubLocked(tr *turn, text string, hist int) {
 }
 
 func (c *Controller) runSub(ctx context.Context, tr *turn, sub *subturn, text string, hist int) {
-	text = c.withMemory(text)
+	text = c.withMemory(tr, text)
 	for attempt := 0; ; attempt++ {
 		if sub.fallback != nil && !c.fallbackSelectionCurrent(sub.fallback) {
 			c.subEnded(tr, sub, &session{kind: sub.fallback.selection.kind}, agent.Result{}, sub.fallback.err)

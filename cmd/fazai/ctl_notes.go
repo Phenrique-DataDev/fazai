@@ -83,8 +83,8 @@ func printNotes(w io.Writer, notes config.Notes) error {
 	return err
 }
 
-// registerNotes serves `fazai ctl notes`. Only fazai ctl has it: no tool of the agent can write
-// a note, so nothing on screen can leave one behind.
+// registerNotes serves `fazai ctl notes`. The agent gets no tool for it: text on screen must not
+// be able to talk it into leaving a note behind.
 func registerNotes(srv *ipc.Server, ctl *orchestrator.Controller) {
 	srv.Handle("ctl.notes", func(_ context.Context, raw json.RawMessage) (any, error) {
 		var p notesParams

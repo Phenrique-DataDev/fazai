@@ -52,6 +52,7 @@ The valid values are Low, Medium, High, X-high and Max (`low`, `medium`, `high`,
 |---|---|
 | settings | `~/.config/fazai/settings.json` (or `$XDG_CONFIG_HOME/fazai`) |
 | notes by app | `~/.config/fazai/app-notes.json` |
+| routines | `~/.local/state/fazai/routines.json` |
 | conversation history | `~/.local/state/fazai/history/` (or `$XDG_STATE_HOME/fazai`), one JSON file per conversation |
 | daemon socket | `$XDG_RUNTIME_DIR/fazai/fazai.sock` |
 

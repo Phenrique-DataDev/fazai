@@ -387,7 +387,7 @@ func clickElementDef() *toolDef {
 				Detail: stepDetail(actual, args),
 				Target: copyPoint(target),
 			}
-			return Prepared{Step: step, Run: func(ctx context.Context) (mcp.CallResult, error) {
+			return Prepared{Step: step, Trace: "click_element " + traceName(action) + " on " + traceElement(snap, node), Run: func(ctx context.Context) (mcp.CallResult, error) {
 				err := r.actA11y(ctx, g, target, core.PulseClick, func(ctx context.Context) error {
 					if err := r.deps.A11y.Do(ctx, g.id, g.ref, action); err != nil {
 						return fmt.Errorf("tools: click_element: %w", err)
@@ -449,7 +449,7 @@ func setTextDef() *toolDef {
 				Detail: stepDetail(actual, args),
 				Target: copyPoint(target),
 			}
-			return Prepared{Step: step, Run: func(ctx context.Context) (mcp.CallResult, error) {
+			return Prepared{Step: step, Trace: "set_text on " + traceElement(snap, node) + " (the text isn't kept)", Run: func(ctx context.Context) (mcp.CallResult, error) {
 				err := r.actA11y(ctx, g, target, core.PulseType, func(ctx context.Context) error {
 					if err := r.deps.A11y.SetText(ctx, g.id, g.ref, text); err != nil {
 						return fmt.Errorf("tools: set_text: %w", err)
