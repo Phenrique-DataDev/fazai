@@ -70,7 +70,24 @@ fazai ctl notes
 fazai ctl notes remove Gmail 1
 ```
 
-You can keep notes for up to 10 apps, 5 for each, one line of at most 200 characters. A change applies from your next request. The notes go to the agent with every request, whichever app is open, and the agent decides which ones apply. They are preferences: they never skip an [approval](#approvals), and only you can write them, not the agent.
+You can keep notes for up to 10 apps, 5 for each, one line of at most 200 characters. A change applies from your next request. The notes go to the agent with every request, whichever app is open, and the agent decides which ones apply. They are preferences: they never skip an [approval](#approvals), and the agent has no tool of its own to write them.
+
+## Routines
+
+When a request went well and you'll want it again, save it:
+
+```
+fazai ctl routine save weekly report
+```
+
+From then on, say or type *“weekly report”* or *“run weekly report”* and nothing else, or use `fazai ctl routine run weekly report`. A longer request that only mentions the name is an ordinary request.
+
+A routine holds your request and the steps that did it: the apps opened, the buttons and fields used, the shortcuts pressed. The agent follows them as a guide while it looks at the screen, so it wastes less time finding its way but still copes when something moved. It is not a blind macro: it uses the agent like any request, asks for the same [approvals](#approvals) and pauses when you take over.
+
+- Only the last request is saved, and only if it finished. Save one that makes sense alone: *“now do the same for the other folder”* won't mean anything tomorrow.
+- Text that was typed or copied, commands and the part of an address after `?` aren't kept. If a step needs some text, put it in the request.
+- The names of buttons, fields and apps are kept as they appeared, along with your request. Check with `fazai ctl routine show weekly report`.
+- You can keep up to 32 routines of up to 40 steps each.
 
 ## The window
 

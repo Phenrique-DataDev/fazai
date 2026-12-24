@@ -64,7 +64,10 @@ type Prepared struct {
 	Consequential     bool // the model declared this sends/deletes/buys/submits/…
 	MandatoryApproval bool // always ask first (e.g. run_command)
 	RequiresTakeover  bool // refuse when the physical-input watcher is unhealthy
-	Run               func(ctx context.Context) (mcp.CallResult, error)
+	// Trace says in one line what a changing step acted on, for a saved routine (see traceFor);
+	// empty for a step that only reads.
+	Trace string
+	Run   func(ctx context.Context) (mcp.CallResult, error)
 }
 
 // shot is the retained metadata of one output's last screenshot: enough to map image pixels back
@@ -203,6 +206,14 @@ func (r *Registry) Prepare(ctx context.Context, name string, raw json.RawMessage
 	}
 	p.RequiresTakeover = d.mutates || d.takeover
 	p.Consequential = argBool(args, "consequential")
+	if d.mutates {
+		if p.Trace == "" {
+			p.Trace = traceFor(name, args)
+		}
+		if p.Consequential {
+			p.Trace += " (consequential)"
+		}
+	}
 	return p, nil
 }
 

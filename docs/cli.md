@@ -16,6 +16,11 @@ fazai ctl yolo on|off|toggle         toggle approvals between yolo (ask for noth
 fazai ctl notes                      list your notes by app
 fazai ctl notes add <app> <text>     add a note for an app or site
 fazai ctl notes remove <app> [n]     remove note n, or all of the app's notes
+fazai ctl routine                    list your saved routines
+fazai ctl routine save <name>        save the last finished request as a routine
+fazai ctl routine run <name>         run a routine
+fazai ctl routine show <name>        print a routine's request and steps
+fazai ctl routine remove <name>      delete a routine
 fazai ctl status                     print the daemon's state as JSON
 fazai doctor                         check the setup and print fixes
 fazai mcp                            the MCP server fazai starts for the selected agent (not for you)
@@ -43,6 +48,10 @@ bindsym --release Mod4+Mod1+space exec fazai ctl talk stop
 ## Notes
 
 `fazai ctl notes add Gmail "Sign as Ana"` saves a short instruction the agent follows when it works in that app or site. See [Notes for an app](./using.md#notes-for-an-app). Quote an app name that has spaces. Each form of the command prints the notes with the numbers `remove` takes.
+
+## Routines
+
+After a request you want to repeat, `fazai ctl routine save weekly report` saves it under that name, and `fazai ctl routine run weekly report` runs it again. See [Routines](./using.md#routines). Names need no quotes. `save` and `run` refuse while a request is in progress. To replace a routine, remove it first.
 
 ## Status
 

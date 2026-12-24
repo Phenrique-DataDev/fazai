@@ -14,7 +14,7 @@ import (
 func newStore(t *testing.T) (*Store, string) {
 	t.Helper()
 	dir := t.TempDir()
-	st, err := New(Dirs{Config: filepath.Join(dir, "cfg")})
+	st, err := New(Dirs{Config: filepath.Join(dir, "cfg"), State: filepath.Join(dir, "state")})
 	if err != nil {
 		t.Fatal(err)
 	}

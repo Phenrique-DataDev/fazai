@@ -266,7 +266,7 @@ func (f *fakeTools) Prepare(ctx context.Context, name string, _ json.RawMessage)
 	step := core.Step{Tool: name, Title: "Doing " + name, Detail: "exact " + name + " detail", Target: &desktop.Point{X: 10, Y: 20}}
 	return tools.Prepared{
 		Step: step, Mutates: sp.mutates, Consequential: sp.consequential,
-		MandatoryApproval: sp.mandatory, RequiresTakeover: sp.mutates,
+		MandatoryApproval: sp.mandatory, RequiresTakeover: sp.mutates, Trace: name + " trace",
 		Run: func(ctx context.Context) (mcp.CallResult, error) {
 			select {
 			case f.runs <- name:

@@ -101,10 +101,15 @@ func focusWindowDef() *toolDef {
 			if title != "" || appID != "" {
 				actual += fmt.Sprintf(" (%q %q)", title, appID)
 			}
+			// The app names the window on another day; the title often names a document.
+			trace := "focus_window " + traceName(appID)
+			if appID == "" {
+				trace = "focus_window " + traceName(title)
+			}
 			gen := r.generation()
 			step := core.Step{Tool: "focus_window", Title: fmt.Sprintf("Focusing “%s”", label),
 				Detail: stepDetail(actual, args)}
-			return Prepared{Step: step, Run: func(ctx context.Context) (mcp.CallResult, error) {
+			return Prepared{Step: step, Trace: trace, Run: func(ctx context.Context) (mcp.CallResult, error) {
 				if err := ctx.Err(); err != nil {
 					return mcp.CallResult{}, err
 				}

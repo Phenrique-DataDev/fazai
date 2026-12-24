@@ -214,5 +214,8 @@ func saveMemory(p privatePath, what string, v any) error {
 	if err != nil {
 		return fmt.Errorf("config: encode %s: %w", what, err)
 	}
-	return writePrivateFile(p, what, append(data, '\n'))
+	if data = append(data, '\n'); len(data) > maxMemorySize {
+		return fmt.Errorf("config: encoded %s are %d bytes, over the %d-byte limit", what, len(data), maxMemorySize)
+	}
+	return writePrivateFile(p, what, data)
 }

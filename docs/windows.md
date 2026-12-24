@@ -157,6 +157,7 @@ The GTK window is part of the Linux build only. Windows has a native [settings w
 |---|---|
 | Settings | `%APPDATA%\fazai\settings.json` |
 | Notes by app | `%APPDATA%\fazai\app-notes.json` |
+| Routines | `%LOCALAPPDATA%\fazai\routines.json` |
 | Conversation history | `%LOCALAPPDATA%\fazai\history\` |
 | Daemon socket | `%LOCALAPPDATA%\fazai\run\fazai.sock` |
 | Messages, when fazai has no terminal | `%LOCALAPPDATA%\fazai\logs\fazai.log`, and `fazai.old.log` from the run before |
