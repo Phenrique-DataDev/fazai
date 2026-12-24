@@ -48,3 +48,7 @@ bindsym --release Mod4+Mod1+space exec fazai ctl talk stop
 ## Yolo
 
 `fazai ctl yolo on` turns approvals off completely: the agent's steps run without asking, shell commands included. `fazai ctl yolo off` goes back to the default (important steps), and `toggle` flips between the two. The command prints the resulting mode. Taking over still pauses and Esc still cancels; the setting is kept in `settings.json` like any other.
+
+While it is on, the capsule stays on screen to remind you.
+
+![The idle capsule with the words Yolo mode](./images/yolo.webp)

@@ -3,19 +3,31 @@
 import { useData } from 'vitepress'
 import CopyButton from './CopyButton.vue'
 import HomeLink from './HomeLink.vue'
+import Shot from './Shot.vue'
+import WindowTour from './WindowTour.vue'
 
 const { frontmatter: fm } = useData()
 </script>
 
 <template>
   <div v-if="fm.control" class="fz-sections">
+    <section class="fz-wrap fz-asks">
+      <div class="fz-asks-shot"><Shot name="approval" :alt="fm.asks.alt" :width="500" :height="230" /></div>
+      <div>
+        <h2>{{ fm.asks.title }}</h2>
+        <p>{{ fm.asks.text }}</p>
+        <dl>
+          <div v-for="c in fm.asks.choices" :key="c.name"><dt>{{ c.name }}</dt><dd>{{ c.details }}</dd></div>
+        </dl>
+        <HomeLink :to="fm.asks.link" />
+      </div>
+    </section>
+
     <section class="fz-control">
       <div class="fz-wrap">
         <div class="fz-control-lead">
           <h2>{{ fm.control.title }}</h2>
           <div>
-            <!-- The capsule as it looks after a takeover. -->
-            <div class="fz-paused" aria-hidden="true"><i />Paused<span>Stop</span><b>Resume</b></div>
             <p>{{ fm.control.text }}</p>
             <HomeLink :to="fm.control.link" />
           </div>
@@ -24,6 +36,11 @@ const { frontmatter: fm } = useData()
           <li v-for="f in fm.control.facts" :key="f.title"><h3>{{ f.title }}</h3><p>{{ f.details }}</p></li>
         </ul>
       </div>
+    </section>
+
+    <section class="fz-wrap fz-window">
+      <h2>{{ fm.window.title }}</h2>
+      <WindowTour :pages="fm.window.pages" />
     </section>
 
     <section class="fz-wrap fz-examples">

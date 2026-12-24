@@ -2,6 +2,10 @@
 
 Change settings on the Settings page of the fazai window (`fazai ctl show window`). Edits are a draft until you press **Save**; then they apply at once, including the capsule's position. **Discard changes** goes back to what was saved.
 
+![The Settings page, with agent, model and effort](./images/settings-dark.webp "The top of the Settings page. Approvals, dictation and screen settings are below.")
+
+![The Approvals settings: ask before, and require takeover detection](./images/approvals-dark.webp "When fazai asks, and whether it needs to notice you taking over.")
+
 ## What you can set
 
 | setting | default | what it does |

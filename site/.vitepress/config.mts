@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
@@ -23,6 +23,17 @@ function copyMarkdown(outDir: string) {
     mkdirSync(dirname(out), { recursive: true })
     copyFileSync(join(root, src), out)
   }
+  // The pictures those files point to, at the same relative address.
+  const images = join(root, 'docs', 'images')
+  mkdirSync(join(outDir, 'images'), { recursive: true })
+  for (const f of readdirSync(images)) if (f.endsWith('.webp')) copyFileSync(join(images, f), join(outDir, 'images', f))
+}
+
+/** The size of a lossy WebP, which is what docs/images holds. */
+function webpSize(file: string) {
+  const b = readFileSync(file)
+  if (b.toString('latin1', 12, 16) !== 'VP8 ') throw new Error(`${file}: not a lossy WebP`)
+  return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff }
 }
 
 export default defineConfig({
@@ -41,6 +52,8 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#080808' }],
     ['meta', { property: 'og:title', content: 'fazai' }],
     ['meta', { property: 'og:description', content: 'Say what you want; fazai does it on your Linux desktop.' }],
+    ['meta', { property: 'og:image', content: 'https://nathabonfim59.github.io/fazai/og.jpg' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
   buildEnd: ({ outDir }) => copyMarkdown(outDir),
   vite: {
@@ -58,6 +71,23 @@ export default defineConfig({
     // Links are written for GitHub, relative to the file. Resolve each one from the file's real
     // location: to the page's URL when the target is a page, otherwise to the file on GitHub.
     config(md) {
+      // Screen captures are taken at 2x. One named -dark shows its -light twin on the light theme;
+      // GitHub shows the dark one. A title becomes the caption.
+      const image = md.renderer.rules.image!
+      md.renderer.rules.image = (tokens, i, options, env, self) => {
+        const src = tokens[i].attrGet('src') ?? ''
+        const file = join(dirname((env.realPath ?? env.path) as string), src)
+        if (!src.startsWith('./images/') || !existsSync(file)) return image(tokens, i, options, env, self)
+        const esc = md.utils.escapeHtml
+        const { width, height } = webpSize(file)
+        const alt = esc(self.renderInlineAsText(tokens[i].children ?? [], options, env))
+        const img = (url: string, cls: string) =>
+          `<img class="${cls}" src="${esc(url)}" alt="${alt}" width="${width / 2}" height="${height / 2}" loading="lazy" decoding="async">`
+        const themed = src.includes('-dark.')
+        const title = tokens[i].attrGet('title')
+        return `<span class="fz-shot">${themed ? img(src, 'fz-on-dark') + img(src.replace('-dark.', '-light.'), 'fz-on-light') : img(src, 'fz-capture')}${
+          title ? `<span class="fz-caption">${esc(title)}</span>` : ''}</span>`
+      }
       md.core.ruler.push('fazai-repo-links', (state) => {
         const file = (state.env?.realPath ?? state.env?.path) as string | undefined
         if (!file) return

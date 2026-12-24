@@ -146,6 +146,8 @@ fazai doctor
 
 The first line is the selected agent, so it can say Claude Code, Codex CLI or OpenCode. Anything required that is not `ok` comes with the fix. The accessibility bus and browser extension are optional. A `warn` there doesn't stop fazai. [Troubleshooting](./troubleshooting.md) explains each one. The same checks are on the Setup page of the fazai window (`fazai ctl show window`).
 
+![The Setup page, with one problem to fix](./images/setup-dark.webp "The Setup page in the demo, which reports takeover detection as off.")
+
 ## 7. Ask for something
 
 Press `Mod+Alt+Space` and say, for example, *“open the Downloads folder and sort it by date”*. Press it again to send. The capsule shows each step as the agent works. [Using fazai](./using.md) covers the rest.

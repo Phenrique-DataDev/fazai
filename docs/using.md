@@ -4,13 +4,17 @@
 
 **By voice.** Press your talk key (`Mod+Alt+Space` in the suggested bindings). The capsule appears with a red dot and shows your words as Hex hears them. Press the key again to send, or Esc to drop it. If nothing was heard, fazai says so and sends nothing.
 
+![The capsule while listening, showing the words heard so far](./images/listening.webp "Listening. The word in italics is still a guess.")
+
 **By typing.** Press your type key (`Mod+Alt+Return`) to open the capsule's text field, write the request and press Enter. From a terminal or a script, `fazai ctl ask "rename these screenshots by date"` does the same.
+
+![The capsule with its text field open](./images/type.webp "The text field, opened with the type key.")
 
 **Follow-ups.** A new request within three minutes of the last answer continues the same conversation, so *“now do the same for the other folder”* works. Change the **Follow-up window** in [Settings](./settings.md), or start fresh with `fazai ctl new`.
 
 ## The capsule
 
-The capsule sits at the top center of the screen you're working on (or the bottom, if you choose). It never takes keyboard focus unless you open the text field or it asks you something. Its dot tells you what is happening:
+The capsule sits at the top center of the screen you're working on (or the bottom, if you choose). It never takes keyboard focus unless you open the text field or it asks you something. The color of its dots tells you what is happening:
 
 | dot | state | what it means |
 |---|---|---|
@@ -21,11 +25,25 @@ The capsule sits at the top center of the screen you're working on (or the botto
 | <span class="fz-dot-inline fz-state-paused"></span> gray | paused | You touched the mouse or keyboard. Resume or stop. |
 | <span class="fz-dot-inline fz-state-done"></span> green | done | Finished. Claude's answer shows in a card under the capsule. |
 
+<div class="fz-strip">
+
+![The capsule in blue, saying Thinking](./images/thinking.webp "Thinking")
+
+![The capsule in violet, saying Looking at the screen, step 1](./images/acting.webp "Acting, with the step it is on")
+
+![The capsule in green, saying Done, with a short answer](./images/done.webp "Done")
+
+![The idle capsule with the words Yolo mode](./images/yolo.webp "Idle, while Yolo mode is on")
+
+</div>
+
 A moment before every click, a ring grows on screen where the click will land, so you can see where it's going. Claude can also circle or point at things without clicking, when you ask *“where is…”*. Turn both off with **Show markers and annotations** in Settings.
 
 ## Approvals
 
 Some steps wait for you. The capsule turns amber, takes keyboard focus and shows exactly what will happen: the message to send, the file to delete, the command to run with its folder and time limit. Press Enter or **Allow** to let it happen, Esc or **Deny** to refuse. From a terminal: `fazai ctl approve` or `fazai ctl deny`.
+
+![An approval: Star this repository, the exact step, and the buttons Deny and Allow](./images/approval.webp "An approval in the demo, which runs with takeover detection off.")
 
 How often it asks is up to you, under **Ask before** in Settings:
 
@@ -44,6 +62,8 @@ Move the mouse or press a key on your real keyboard and fazai pauses at once, be
 ## The window
 
 `fazai ctl show window` opens the fazai window. It follows your desktop's light or dark theme. Closing it only hides it; the daemon keeps running.
+
+![The Conversations page of the fazai window](./images/conversations-dark.webp "Conversations, after one request in the demo.")
 
 - **Conversations** lists past conversations with their steps and answers. You can delete them.
 - **Settings** edits what's described in [Settings](./settings.md). Changes apply when you press Save.
